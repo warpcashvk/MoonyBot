@@ -140,7 +140,7 @@ dialog.drawer { margin: 12px 12px 12px auto; height: calc(100dvh - 24px); max-he
 .pin input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: text; }
 .pin span { display: grid; place-items: center; height: 60px; border-radius: 16px; background: var(--inset); box-shadow: inset 0 0 0 1px var(--line2); font: 700 24px/1 var(--display); } .pin span:nth-of-type(4) { grid-column: 5; }
 .pin .full { background: var(--panel); box-shadow: inset 0 0 0 1px var(--muted); } .pin input:focus ~ .next { box-shadow: inset 0 0 0 2px var(--cash), 0 0 0 4px color-mix(in srgb, var(--cash) 18%, transparent); }
-.pin.good span { background: color-mix(in srgb, var(--vert) 16%, transparent); box-shadow: inset 0 0 0 2px var(--cash); color: var(--cash); } .pin.wrong span { box-shadow: inset 0 0 0 2px var(--bad); } .pin.wait span { color: var(--muted); }
+.pin.good span { background: color-mix(in srgb, var(--s2) 16%, transparent); box-shadow: inset 0 0 0 2px var(--s2); color: var(--s2); } .ring { display: none; } .pin.wrong span { box-shadow: inset 0 0 0 2px var(--bad); } .pin.wait span { color: var(--muted); }
 .hint { text-align: center; min-height: 20px; margin-top: 8px; }
 #toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; display: grid; justify-items: center; gap: 8px; z-index: 80; width: max-content; max-width: min(480px, calc(100vw - 24px)); }
 .toast { background: var(--ink); color: var(--ink-text); border-radius: 22px; padding: 11px 20px; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; box-shadow: 0 12px 30px rgba(0, 0, 0, .3); } .toast.bad { background: #b91c1c; color: #fff; }
@@ -215,9 +215,17 @@ details.more > summary { cursor: pointer; color: var(--text); font-size: 14px; f
   .hero::before { animation: drift 12s ease-in-out infinite alternate; } .live::before { animation: beat 2.2s ease-out infinite; }
   .grow-up .b { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .6s var(--ease) backwards; animation-delay: calc(.2s + var(--i) * 14ms); }
   details[open] > :not(summary) { animation: show .3s; }
-  .pin .full { animation: pop .22s var(--ease); } .pin.wait span { animation: hop .7s ease-in-out infinite; } .pin.good span { animation: hop .35s var(--ease); } .pin.wrong { animation: shake .45s; }
+  .pin .full { animation: pop .22s var(--ease); } .pin.wait span { animation: hop .7s ease-in-out infinite; } .pin.wrong { animation: shake .45s; }
   .pin span:nth-of-type(2) { animation-delay: .05s !important; } .pin span:nth-of-type(3) { animation-delay: .1s !important; } .pin span:nth-of-type(4) { animation-delay: .15s !important; } .pin span:nth-of-type(5) { animation-delay: .2s !important; } .pin span:nth-of-type(6) { animation-delay: .25s !important; }
   .pin:not(.wait):not(.good) span { animation-delay: 0s !important; }
+
+  .pin { transition: padding .45s var(--ease); } .pin.good { padding: 30px 0; } .pin.good span { transform: translateX(var(--dx, 0)) scale(.62); background: none; box-shadow: none; transition: transform .5s var(--ease), background .3s, box-shadow .3s; animation: gone .25s .85s forwards; animation-delay: .85s !important; }
+  .pin.good .ring { display: block; position: absolute; inset: 0; margin: auto; width: 120px; height: 120px; overflow: visible; fill: none; stroke: var(--s2); stroke-linecap: round; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--s2) 55%, transparent)); }
+  .ring circle { transform-origin: 60px 60px; } .ring .r0 { stroke-width: 4; opacity: .14; animation: show .3s; }
+  .ring .r1 { stroke-width: 4; stroke-dasharray: 1 1; animation: wind .95s .15s cubic-bezier(.6, 0, .2, 1) both; }
+  .ring .r2 { stroke-width: 2; stroke-dasharray: 1 1; animation: wind2 1.05s .1s cubic-bezier(.5, 0, .3, 1) both; }
+  .ring .r3 { stroke-width: 3; opacity: 0; animation: burst .55s 1.05s ease-out; }
+  .ring .ck { stroke-width: 7; stroke-linejoin: round; stroke-dasharray: 1 1; animation: draw .35s .98s ease-out both; }
   .toast { animation: rise .35s var(--ease); transition: opacity .2s, transform .2s; } .toast.bye { opacity: 0; transform: translateY(10px); }
   dialog, dialog::backdrop { opacity: 0; transition: opacity .2s, transform .3s var(--ease), display .2s allow-discrete, overlay .2s allow-discrete; } dialog { transform: translateY(14px) scale(.97); } dialog.drawer { transform: translateX(50px); }
   dialog[open], dialog[open]::backdrop { opacity: 1; } dialog[open], dialog.drawer[open] { transform: none; }
@@ -233,5 +241,10 @@ details.more > summary { cursor: pointer; color: var(--text); font-size: 14px; f
 @keyframes drift { to { transform: translate(-90px, 60px) scale(1.15); } }
 @keyframes beat { 60%, 100% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } }
 @keyframes grow { from { transform: scaleY(0); } }
+@keyframes gone { to { opacity: 0; } }
+@keyframes wind { from { stroke-dashoffset: 1; transform: rotate(-270deg); opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; transform: rotate(-90deg); } }
+@keyframes wind2 { from { stroke-dashoffset: 1; transform: rotate(360deg); opacity: .7; } 60% { stroke-dashoffset: .35; opacity: .7; } to { stroke-dashoffset: 1; transform: rotate(-60deg); opacity: 0; } }
+@keyframes burst { from { opacity: .7; } to { opacity: 0; transform: scale(1.45); } }
+@keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
 @keyframes hop { 40% { transform: translateY(-5px); } }
 @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
