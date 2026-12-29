@@ -116,6 +116,8 @@ class Structure(commands.Cog):
             await guild.create_role(name=config.ROLES["allie"], colour=discord.Colour(config.MINT), permissions=ALLY,
                                     reason="MoonyBot : rôle des alliés")
             log.info("Rôle créé : %s", config.ROLES["allie"])
+        if role(guild, "etoile") is None:
+            await self.create_star(guild)
         wanted = [(n, col, ment) for g in config.SELF_ROLES.values() for n, _e, col, ment, _d in g["roles"]]
         wanted += [(n, col, False) for _l, n, col in config.LEVEL_ROLES]
         for name, color, mentionable in wanted:
@@ -123,6 +125,33 @@ class Structure(commands.Cog):
                 await guild.create_role(name=name, colour=discord.Colour(color), mentionable=mentionable,
                                         permissions=discord.Permissions.none(), reason="MoonyBot : rôle manquant")
                 log.info("Rôle créé : %s", name)
+
+    async def create_star(self, guild: discord.Guild):
+        """Rôle sans couleur ni catégorie à part. Il doit rester au-dessus des Administrateurs : sinon, ils
+        pourraient se le donner eux-mêmes. S'il ne peut pas être bien placé, il est supprimé."""
+        star = None
+        try:
+            perms = discord.Permissions(administrator=True)
+            star = await guild.create_role(name=config.ROLES["etoile"], permissions=perms, hoist=False,
+                                           mentionable=False, reason="MoonyBot : rôle manquant")
+            roles = [r for r in sorted(await guild.fetch_roles()) if r.id != star.id]
+            top = max(r.id in {x.id for x in guild.me.roles} and i for i, r in enumerate(roles))
+            names = [r.name for r in roles]
+            founder, admin = config.ROLES["fondateur"], config.ROLES["admin"]
+            index = min(top, names.index(founder)) if founder in names else top
+            if admin in names and names.index(admin) >= index:
+                raise RuntimeError("le rôle du bot doit être au-dessus du rôle Administrateur")
+            order = roles[:index] + [star] + roles[index:]
+            await guild.edit_role_positions({r: i for i, r in enumerate(order[:index + 1]) if i},
+                                            reason="MoonyBot : ordre des rôles")
+            log.info("Rôle créé : %s", star.name)
+        except (discord.HTTPException, RuntimeError) as exc:
+            log.error("Rôle %s impossible à créer : %s", config.ROLES["etoile"], exc)
+            if star:
+                try:
+                    await star.delete(reason="MoonyBot : rôle mal placé")
+                except discord.HTTPException:
+                    log.error("Supprime le rôle %s à la main : il est mal placé.", star.name)
 
     # -------------------------------------------------------------- permissions
     def overwrites(self, guild, access: str, mode: str, voice: bool):

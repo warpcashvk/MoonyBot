@@ -193,7 +193,9 @@ async def side(me: Me, request, data):
     for m in me.guild.members:
         level = 0 if m.bot else dash_level(m)
         if level and (m.id in on_site or (presences and str(m.status) != "offline")):
-            staff.append({"user": who(me, m.id), "grade": LEVEL_NAMES[level], "level": level, "site": m.id in on_site,
+            star = brief(m)["staff"] == config.ROLES["etoile"]
+            staff.append({"user": who(me, m.id), "grade": config.ROLES["etoile"] if star else LEVEL_NAMES[level],
+                          "level": 0 if star else level, "site": m.id in on_site,
                           "status": str(m.status) if presences else "online"})
     n = {}
     for key, sql in {"reports": "SELECT COUNT(*) AS n FROM reports WHERE status!='classé'",

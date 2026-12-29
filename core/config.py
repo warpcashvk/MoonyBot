@@ -60,6 +60,7 @@ COLOR_GREY = STEEL
 # ---------------------------------------------------------------- rôles
 ROLES = {
     "fondateur": "👑 Fondateur",
+    "etoile": "⭐",
     "admin": "⚙️ Administrateur",
     "modo": "🔨 Modérateur",
     "support": "🎫 Support",
@@ -74,7 +75,7 @@ ROLES = {
 ROLE_RENAMES = {"🆕 Nouveau membre": "🌍 Visiteur"}
 # rôles supprimés automatiquement
 ROLES_REMOVED = ["⚔️ Alertes guerre", "⚔️ Guerrier"]
-STAFF_LEVELS = {"fondateur": 4, "admin": 3, "modo": 2, "support": 1}
+STAFF_LEVELS = {"fondateur": 4, "etoile": 4, "admin": 3, "modo": 2, "support": 1}
 
 SELF_ROLES = {
     "notifications": {
