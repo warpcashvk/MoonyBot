@@ -4,6 +4,7 @@ Lancement :  python bot.py
 """
 import asyncio
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 
@@ -11,6 +12,7 @@ import maj
 
 if __name__ == "__main__":
     maj.run()   # avant les autres imports : ils doivent charger le code à jour
+ENV = dict(os.environ)   # avant la lecture du .env, pour que /restart le relise en entier
 
 import aiohttp
 import discord
@@ -69,6 +71,7 @@ class MoonyBot(commands.Bot):
         self.db = Database()
         self.guild_obj = discord.Object(id=config.GUILD_ID)
         self.structure_ready = asyncio.Event()
+        self.restart = False   # mis à True par /restart
 
     async def setup_hook(self):
         await self.db.connect()
@@ -131,6 +134,10 @@ def main():
         log.error("Active « Server Members Intent » et « Message Content Intent » "
                   "dans le portail développeur Discord (onglet Bot).")
         sys.exit(2)
+    if bot.restart:
+        log.info("Redémarrage demandé")
+        logging.shutdown()
+        os.execve(sys.executable, [sys.executable, *sys.argv], ENV)
 
 
 if __name__ == "__main__":

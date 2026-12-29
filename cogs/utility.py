@@ -13,7 +13,7 @@ from discord.ext import commands, tasks
 
 from core import config
 from core.db import DB_PATH
-from core.utils import category, channel, embed, fmt_duration, now, parse_duration, role, staff_level, today
+from core.utils import category, channel, embed, fmt_duration, now, parse_duration, role, send_log, staff_level, today
 from core.visuals import ansi, card
 
 log = logging.getLogger("moonybot.utility")
@@ -85,6 +85,8 @@ class Utility(commands.Cog):
             e.add_field(name="👑 Administrateurs", inline=False, value=(
                 "`/effacer-avertissements` `/xp` `/antiraid` `/sauvegarde` `/stats`"))
             e.add_field(name="🎟️ Tickets", inline=False, value="`/ticket ajouter` `/ticket retirer` `/ticket fermer`")
+        if staff_level(interaction.user) >= config.STAFF_LEVELS["fondateur"]:
+            e.add_field(name="🔒 Fondateurs", inline=False, value="`/restart` · redémarrer et mettre à jour le bot")
         await interaction.response.send_message(embed=e, ephemeral=True)
 
     @app_commands.command(name="infos-serveur", description="Informations sur le serveur")
@@ -367,6 +369,22 @@ class Utility(commands.Cog):
         name, data = self.backup(interaction.guild)
         await interaction.response.send_message("💾 Sauvegarde effectuée (copie aussi gardée sur le PC).",
                                                 file=discord.File(io.BytesIO(data), filename=name), ephemeral=True)
+
+    # -------------------------------------------------------------- redémarrage
+    @app_commands.command(name="restart", description="Redémarrer le bot et récupérer la dernière version du code")
+    @staff_only("fondateur")
+    async def restart(self, interaction: discord.Interaction):
+        if self.bot.restart:
+            return await interaction.response.send_message("⏳ Le redémarrage est déjà en cours.", ephemeral=True)
+        self.bot.restart = True
+        try:
+            await interaction.response.send_message("🔄 Je redémarre, de retour dans moins d'une minute.", ephemeral=True)
+            await send_log(interaction.guild, "rapports", card(
+                "🔄 Redémarrage du bot", f"Demandé par {interaction.user.mention}.", config.COLOR_INFO))
+        except discord.HTTPException:
+            pass
+        log.info("Redémarrage demandé par %s", interaction.user)
+        await self.bot.close()
 
     @tasks.loop(time=dt.time(hour=4, minute=0, tzinfo=PARIS))
     async def daily_backup(self):
