@@ -11,6 +11,8 @@ const THEME = (() => {
   return { toggle() {
     const want = !dark();
     try { if (want === system.matches) localStorage.removeItem(KEY); else localStorage.setItem(KEY, want ? "sombre" : "clair"); } catch { /* stockage indisponible */ }
-    apply();
+    // fondu de toute la page d'un coup ; les transitions propres aux boutons et aux cartes sont coupées pendant ce temps
+    const swap = () => { root.classList.add("swap"); apply(); void root.offsetWidth; requestAnimationFrame(() => root.classList.remove("swap")); };
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(swap); else swap();
   } };
 })();

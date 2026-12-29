@@ -58,7 +58,7 @@ const money = v => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximum
 function toast(text, bad) {
   const t = h("div", { class: "toast" + (bad ? " bad" : "") }, plain(text));
   document.getElementById("toasts").append(t);
-  setTimeout(() => t.remove(), bad ? 8000 : 4500);
+  setTimeout(() => { t.classList.add("bye"); setTimeout(() => t.remove(), 250); }, bad ? 8000 : 4500);
 }
 function fail(e) { if (e && e.silent) return; toast(e && e.message || "Erreur inattendue.", true); if (!(e && e.status)) console.error(e); }
 
@@ -80,13 +80,7 @@ async function api(method, path, body, type) {
   catch (e) {
     if (e.status === 401 && S.me) { S.me = null; document.querySelectorAll("dialog").forEach(d => d.remove()); toast("Session terminée, reconnecte-toi.", true); boot(); e.silent = true; throw e; }
     if (e.status === 428 && e.body.need_code) {
-      let msg = body && body.code ? e.message : "";
-      for (;;) {
-        const code = await askCode(msg);
-        if (!code) { e.silent = true; throw e; }
-        try { return await raw(method, path, { ...body, code }); }
-        catch (e2) { if (e2.status === 428) { msg = e2.message; continue; } throw e2; }
-      }
+      return askCode(code => raw(method, path, { ...body, code }), e, body && body.code ? e.message : "");
     }
     throw e;
   }
@@ -98,23 +92,54 @@ const post = (p, b) => api("POST", p, b || {});
 function modal(build, drawer) {
   const d = h("dialog", { class: drawer ? "drawer" : "" }), box = h("div", { class: "in" });
   d.append(box);
-  const close = () => { if (d.open) d.close(); d.remove(); };
-  d.addEventListener("cancel", e => { e.preventDefault(); close(); d.dispatchEvent(new Event("closed")); });
+  const close = () => { if (d.open) d.close(); setTimeout(() => d.remove(), 250); };      // le temps de l'animation de sortie
+  d.addEventListener("cancel", e => { e.preventDefault(); if (d.locked && d.locked()) return; close(); d.dispatchEvent(new Event("closed")); });
   if (drawer) d.addEventListener("click", e => { if (e.target === d) close(); });
   document.body.append(d);
   build(box, close, d);
   d.showModal();
   return close;
 }
-function askCode(error) {
-  return new Promise(done => modal((box, close, d) => {
-    const i = h("input", { class: "code", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 7, required: true, "aria-label": "Code à 6 chiffres" });
-    const end = v => { close(); done(v); };
-    d.addEventListener("closed", () => done(null));
+/* Code 2FA en 6 cases, envoyé tout seul au 6e chiffre. Un code n'est envoyé qu'une fois : le bot limite les essais. */
+function codeInput(send, done, error) {
+  const i = h("input", { inputMode: "numeric", autocomplete: "one-time-code", maxLength: 12, "aria-label": "Code à 6 chiffres, validé automatiquement" });
+  const cells = [...Array(6)].map(() => h("span", { "aria-hidden": "true" }));
+  const pin = h("div", { class: "pin" }, i, cells), msg = h("p", { class: "small muted hint", role: "status" }), idle = "Le code se valide tout seul.";
+  const say = (text, bad) => { msg.textContent = text; msg.classList.toggle("bad", !!bad); msg.classList.toggle("muted", !bad); };
+  const draw = () => cells.forEach((c, k) => { c.textContent = i.value[k] || ""; c.className = i.value[k] ? "full" : k === i.value.length ? "next" : ""; });
+  const box = h("div", { class: "stack tight" }, pin, msg);
+  box.busy = false; box.start = () => i.focus();
+  i.addEventListener("input", async () => {
+    if (box.busy) return draw();
+    i.value = i.value.replace(/\D/g, "").slice(0, 6); draw();
+    if (i.value.length) say(idle);
+    if (i.value.length < 6) return;
+    box.busy = i.readOnly = true; pin.className = "pin wait"; say("Vérification…");
+    try {
+      const r = await send(i.value);
+      pin.className = "pin good"; say("Code accepté.");
+      setTimeout(() => done(r), 450);
+    } catch (e) {
+      box.busy = i.readOnly = false; pin.className = "pin wrong"; i.value = ""; draw(); say(e.message, true); i.focus();
+      setTimeout(() => pin.classList.remove("wrong"), 500);
+      if (box.failed) box.failed(e);
+    }
+  });
+  i.addEventListener("select", () => { if (i.selectionStart !== i.value.length) i.setSelectionRange(i.value.length, i.value.length); });
+  draw(); say(error || idle, !!error);
+  return box;
+}
+/* Redemande un code pour une action sensible. La fenêtre reste ouverte tant que le code est faux. */
+function askCode(send, first, error) {
+  return new Promise((ok, no) => modal((box, close, d) => {
+    const quit = () => { first.silent = true; no(first); };
+    const pin = codeInput(send, r => { close(); ok(r); }, error);
+    pin.failed = e => { if (e.status !== 428) { close(); no(e); } };
+    d.locked = () => pin.busy;
+    d.addEventListener("closed", quit);
     add(box, [h("h2", {}, "Confirme avec ton code 2FA"), h("p", { class: "muted" }, "Cette action est sensible. Entre le code affiché dans ton application d'authentification."),
-      error && h("p", { class: "bad" }, error),
-      h("form", { class: "stack", onsubmit: e => { e.preventDefault(); end(i.value); } }, i, h("div", { class: "row" }, h("button", { class: "btn main-b" }, "Confirmer"), btn("Annuler", () => end(null))))]);
-    setTimeout(() => i.focus());
+      pin, h("div", { class: "row" }, btn("Annuler", () => { if (pin.busy) return; close(); quit(); }))]);
+    setTimeout(pin.start);
   }));
 }
 function confirmBox(title, text, label, danger) {
@@ -143,13 +168,11 @@ function loginPage(step) {
   if (m) history.replaceState(null, "", "/");
   const box = h("div", { class: "panel" }, medal("big"), h("p", { class: "over" }, "Moonasty"));
   if (step === "2fa") {
-    const i = h("input", { class: "code", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 7, required: true, "aria-label": "Code à 6 chiffres" });
-    const msg = h("p", { class: "bad", role: "alert" });
+    const pin = codeInput(code => raw("POST", "/auth/2fa", { code }), boot);
+    pin.failed = x => { if (x.body && x.body.step === "login") { toast(x.message, true); loginPage("login"); } };
     add(box, [h("div", { class: "stack tight" }, h("h1", {}, "Code de connexion"), h("p", { class: "muted" }, "Entre le code à 6 chiffres de ton application d'authentification. Première fois ? Tape d'abord /2fa sur le serveur Discord.")),
-      h("form", { class: "stack", onsubmit: async e => { e.preventDefault(); msg.textContent = ""; try { await raw("POST", "/auth/2fa", { code: i.value }); boot(); } catch (x) { msg.textContent = x.message; i.value = ""; i.focus(); if (x.body && x.body.step === "login") loginPage("login"); } } },
-        i, msg, h("button", { class: "btn main-b" }, "Se connecter")),
-      btn("Changer de compte", async () => { await raw("POST", "/auth/logout", {}); loginPage("login"); }, "ghost")]);
-    setTimeout(() => i.focus());
+      pin, btn("Changer de compte", async () => { if (pin.busy) return; await raw("POST", "/auth/logout", {}); loginPage("login"); }, "ghost")]);
+    setTimeout(pin.start);
   } else {
     add(box, [h("div", { class: "stack tight" }, h("h1", {}, "Tableau de bord"), h("p", { class: "muted" }, "Réservé au staff de Moonasty.")),
       err && h("p", { class: "notice bad", role: "alert" }, err), h("a", { class: "btn main-b", href: "/auth/login" }, "Se connecter avec Discord")]);
@@ -190,7 +213,7 @@ function findMember() {
 function shell() {
   const count = n => n[3] && h("span", { class: "count", "data-c": n[3], hidden: true });
   const more = MORE.filter(([k]) => allowed(k));
-  const nav = h("nav", { class: "nav", id: "menu", "aria-label": "Menu" },
+  const nav = h("nav", { class: "nav", id: "menu", "aria-label": "Menu" }, h("i", { class: "glide" }),
     NAV.filter(n => allowed(n[0]) && !MORE.some(([k]) => k === n[0])).map(n => h("a", { href: "#" + n[0], "data-k": n[0] }, icon(n[0]), h("span", {}, n[1]), count(n))),
     more.length > 0 && drop("more-nav", ["Gestion", icon("chevron")], { class: "nav-b" }, more.map(([k, text]) => h("a", { href: "#" + k, "data-k": k }, h("span", { class: "tile" }, icon(k)), h("span", { class: "grow" }, h("b", {}, allowed(k)[1]), h("small", {}, text))))));
   const account = drop("account", [avatar(S.me.user), h("span", { class: "clip" }, S.me.user.name)], { class: "who-b", "aria-label": "Mon compte" },
@@ -199,12 +222,28 @@ function shell() {
   const burger = h("button", { type: "button", class: "ib burger", "aria-controls": "menu", "aria-expanded": "false", "aria-label": "Menu", onclick: () => { const on = !topEl.classList.contains("open"); closeMenus(); topEl.classList.toggle("open", on); burger.setAttribute("aria-expanded", String(on)); } }, icon("menu"));
   topEl = h("header", { class: "bar" }, h("a", { class: "brand", href: "#accueil", title: "Accueil" }, medal(), h("b", { class: "clip" }, S.me.server)), nav,
     h("div", { class: "acts" }, h("button", { type: "button", class: "ib", title: "Chercher un membre", "aria-label": "Chercher un membre", onclick: findMember }, icon("cherche")),
-      h("button", { type: "button", class: "ib again", title: "Actualiser", "aria-label": "Actualiser", onclick: () => { sideAt = 0; go(); } }, icon("actualiser")), modeBtn(), account, burger));
+      h("button", { type: "button", class: "ib again", title: "Actualiser", "aria-label": "Actualiser", onclick: e => { const b = e.currentTarget; b.classList.remove("spin"); void b.offsetWidth; b.classList.add("spin"); sideAt = 0; go(); } }, icon("actualiser")), modeBtn(), account, burger));
   topEl.addEventListener("click", e => { if (e.target.closest("a")) closeNav(); });
+  const seen = new ResizeObserver(glide); nav.querySelectorAll(".nav > a, .nav-b").forEach(a => seen.observe(a)); seen.observe(topEl);
   mainEl = h("main", { class: "main" });
   fill(document.getElementById("app"), topEl, mainEl);
-  sideAt = 0; S.side = null;
+  sideAt = 0; S.side = null; shown = null;
 }
+/* Pastille qui glisse sous l'onglet actif. */
+function glide() {
+  const nav = topEl && topEl.querySelector(".nav"), on = nav && nav.querySelector(".nav > a.on, .here > .nav-b"); if (!on) return;
+  const g = nav.querySelector(".glide"), r = on.getBoundingClientRect(), n = nav.getBoundingClientRect();
+  g.style.setProperty("--x", r.left - n.left + "px"); g.style.setProperty("--w", r.width + "px");
+  if (!nav.classList.contains("ready")) requestAnimationFrame(() => nav.classList.add("ready"));
+}
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+/* Chiffre qui monte jusqu'à sa valeur. */
+function countUp(el, n) {
+  el.textContent = n; if (still.matches || !n) return el;
+  const t0 = performance.now(), step = t => { const p = Math.min(1, Math.max(0, t - t0) / 800); el.textContent = Math.round(n * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(step); };
+  el.textContent = 0; requestAnimationFrame(step); return el;
+}
+const waiting = () => h("div", { class: "ghosts", role: "status", "aria-label": "Chargement" }, h("i"), h("i"), h("i"));
 /* Compteurs, staff et activité. Chargés seulement quand on change de page : un rafraîchissement automatique empêcherait la déconnexion après 30 min. */
 let sideAt = 0;
 function drawSide() {
@@ -224,7 +263,7 @@ async function loadSide() {
   } catch { /* la page elle-même affichera l'erreur */ }
 }
 function setCounts(o) { document.querySelectorAll("[data-c]").forEach(c => { const n = o[c.dataset.c] || 0; c.textContent = n; c.hidden = !n; }); }
-let turn = 0;
+let turn = 0, shown = null;
 async function go() {
   if (!S.me) return;
   const key = location.hash.slice(1).split("/")[0] || "accueil", nav = allowed(key) || NAV[0], my = ++turn;
@@ -232,12 +271,16 @@ async function go() {
   document.querySelectorAll(".nav a").forEach(a => { const on = a.dataset.k === current; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   document.querySelectorAll(".more-nav").forEach(d => d.classList.toggle("here", MORE.some(([k]) => k === current)));
   document.title = nav[1] + " · MoonyBot";
-  const page = h("div", { class: "page" }, empty("Chargement…"));
-  fill(mainEl, page);
-  scrollTo(0, 0);
+  glide();
+  // même page (après une action) : l'ancienne reste affichée jusqu'à l'arrivée de la nouvelle, sans remonter en haut
+  const same = shown === current, page = h("div", { class: "page" + (same ? "" : " enter") }, waiting());
+  shown = current;
+  if (!same) { fill(mainEl, page); scrollTo(0, 0); }
   try { await PAGES[nav[0]](page, () => my === turn); }
   catch (e) { if (my === turn && !(e && e.silent)) { fill(page, h("div", { class: "notice bad" }, e.message), btn("Réessayer", go)); if (!e.status) console.error(e); } }
-  if (my === turn) loadSide();
+  if (my !== turn || !S.me) return;
+  if (same) fill(mainEl, page);
+  loadSide();
 }
 const refresh = () => go();
 function head(title, text, ...right) { return h("div", { class: "head" }, h("div", {}, h("p", { class: "over" }, OVER[current]), h("h1", {}, title), text && h("p", {}, plain(text))), right.length ? h("div", { class: "row" }, right) : null); }

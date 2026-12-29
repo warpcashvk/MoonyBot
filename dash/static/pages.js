@@ -8,7 +8,7 @@ function niceMax(v) { if (v <= 4) return 4; const p = 10 ** Math.floor(Math.log1
 function bars(rows, series) {
   // redessiné à la largeur réelle : le texte garde toujours sa taille
   const box = h("div", { class: "chartbox" }); let w = 0;
-  new ResizeObserver(([e]) => { const n = Math.round(e.contentRect.width); if (n > 100 && n !== w) { w = n; fill(box, drawBars(rows, series, n)); } }).observe(box);
+  new ResizeObserver(([e]) => { const n = Math.round(e.contentRect.width); if (n > 100 && n !== w) { const first = !w; w = n; fill(box, drawBars(rows, series, n)); box.classList.toggle("grow-up", first); } }).observe(box);
   const fmt = d => new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), n = series.length;
   return h("div", {}, n > 1 && h("div", { class: "legend" }, series.map((x, k) => h("span", {}, h("i", { class: "k" + (k + 1) }), x.label))), box,
     h("details", { class: "data" }, h("summary", {}, "Voir les chiffres"), h("div", { class: "table" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Jour"), series.map(x => h("th", { class: "r" }, x.label)))), h("tbody", {}, rows.slice().reverse().map(r => h("tr", {}, h("td", {}, fmt(r.day)), series.map(x => h("td", { class: "r num" }, r[x.key])))))))));
@@ -21,7 +21,7 @@ function drawBars(rows, series, W) {
   let tip = null; const hide = () => { if (tip) tip.remove(); tip = null; };
   rows.forEach((r, i) => {
     const x0 = L + i * step, left = x0 + (step - n * bw - 2 * (n - 1)) / 2;
-    series.forEach((se, k) => { const v = r[se.key]; if (!v) return; const x = left + k * (bw + 2), t = y(v), q = Math.min(4, bw / 2, y(0) - t); svg.append(s("path", { class: se.cls, d: `M${x},${y(0)}V${t + q}Q${x},${t} ${x + q},${t}H${x + bw - q}Q${x + bw},${t} ${x + bw},${t + q}V${y(0)}Z` })); });
+    series.forEach((se, k) => { const v = r[se.key]; if (!v) return; const x = left + k * (bw + 2), t = y(v), q = Math.min(4, bw / 2, y(0) - t); const bar = s("path", { class: se.cls + " b", d: `M${x},${y(0)}V${t + q}Q${x},${t} ${x + q},${t}H${x + bw - q}Q${x + bw},${t} ${x + bw},${t + q}V${y(0)}Z` }); bar.style.setProperty("--i", i); svg.append(bar); });
     if (i % (W < 420 ? 10 : 7) === 2) svg.append(s("text", { x: x0 + step / 2, y: H - 4, "text-anchor": "middle" }, fmt(r.day)));
     const hit = s("rect", { class: "hit", x: x0, y: 0, width: step, height: H - B });
     hit.addEventListener("pointermove", e => { if (!tip) document.body.append(tip = h("div", { class: "tip" })); tip.textContent = fmt(r.day) + "\n" + series.map(x => `${x.label} : ${r[x.key].toLocaleString("fr-FR")}`).join("\n"); tip.style.left = Math.min(e.clientX + 14, innerWidth - 190) + "px"; tip.style.top = e.clientY + 14 + "px"; });
@@ -38,8 +38,8 @@ const openBtn = u => u && btn("Fiche", () => openMember(u.id), "mini ghost");
 PAGES.accueil = async (page, alive) => {
   const d = await get("/api/overview"); if (!alive()) return;
   setCounts(d);
-  const card = (k, title, n, label) => allowed(k) && h("a", { class: "card" + (n ? " busy" : ""), href: "#" + k }, icon(k), h("span", { class: "grow" }, h("b", {}, title), h("small", {}, label)), h("strong", { class: "num" }, n));
-  const stat = (n, label, k) => h(k && allowed(k) ? "a" : "div", { class: "stat", href: k && allowed(k) ? "#" + k : undefined }, h("b", { class: "num" }, n), h("span", {}, label));
+  const card = (k, title, n, label) => allowed(k) && h("a", { class: "card" + (n ? " busy" : ""), href: "#" + k }, icon(k), h("span", { class: "grow" }, h("b", {}, title), h("small", {}, label)), countUp(h("strong", { class: "num" }), n));
+  const stat = (n, label, k) => h(k && allowed(k) ? "a" : "div", { class: "stat", href: k && allowed(k) ? "#" + k : undefined }, countUp(h("b", { class: "num" }), n), h("span", {}, label));
   const title = t => h("h2", { class: "sec" }, t);
   const s = (n, one, many) => n > 1 ? many : one;
   fill(page, h("section", { class: "hero" }, h("p", { class: "over" }, "Tableau de bord"), h("h1", {}, S.me.server), h("p", { class: "lead" }, `Bonjour ${S.me.user.name}. Voici ce qui t'attend.`),

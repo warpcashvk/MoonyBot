@@ -53,6 +53,8 @@ p { margin: 0; }
 .nav > a .ic, .nav-b .ic { width: 17px; height: 17px; }
 .nav > a:hover, .nav-b:hover, .open > .nav-b { background: var(--hover); color: var(--text); }
 .nav > a.on, .here > .nav-b { background: var(--ink); color: var(--ink-text); }
+.nav { position: relative; isolation: isolate; } .glide { position: absolute; z-index: -1; left: 0; top: 0; bottom: 0; width: var(--w, 0); transform: translateX(var(--x, 0)); border-radius: 999px; background: var(--ink); visibility: hidden; }
+@media (min-width: 1041px) { .ready .glide { visibility: visible; } .nav.ready > a.on, .ready .here > .nav-b { background: none; } }
 .count { background: var(--vert); color: var(--vert-ink); border-radius: 999px; min-width: 20px; padding: 0 6px; font: 700 12px/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 .acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .ib { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer; flex: none; } .ib:hover { background: var(--hover); }
@@ -83,6 +85,9 @@ p { margin: 0; }
 .live { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .28); font-size: 13px; font-weight: 600; } .live::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--vert); box-shadow: 0 0 0 4px rgba(34, 197, 94, .25); }
 .rank { min-width: 14px; font: 700 14px/1 var(--display); color: var(--muted); }
 .pres { position: relative; flex: none; } .pres i { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2px solid var(--panel); border-radius: 50%; background: var(--vert); } .pres .idle { background: #f59e0b; } .pres .dnd { background: var(--bad); }
+
+.hero { position: relative; overflow: hidden; isolation: isolate; } .hero::before { content: ""; position: absolute; z-index: -1; width: 620px; height: 420px; right: -160px; top: -200px; border-radius: 50%; background: radial-gradient(closest-side, rgba(34, 197, 94, .3), transparent); }
+.ghosts { display: grid; gap: 18px; } .ghosts i { display: block; height: 150px; border-radius: var(--rl); background: var(--hover); } .ghosts i:first-child { height: 60px; width: min(360px, 70%); border-radius: 18px; }
 
 /* --- briques --- */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--rl); box-shadow: var(--shadow); padding: 22px; }
@@ -131,7 +136,12 @@ details.data summary { cursor: pointer; color: var(--soft); font-size: 13px; mar
 dialog { border: 0; border-radius: var(--rl); background: var(--panel); color: var(--text); padding: 0; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); box-shadow: inset 0 0 0 1px var(--line), var(--shadow2); }
 dialog::backdrop { background: rgba(5, 8, 15, .6); backdrop-filter: blur(4px); } dialog .in { padding: 26px; display: grid; gap: 18px; } dialog .in > * { min-width: 0; } dialog h1 { font-size: 24px; line-height: 1.2; letter-spacing: -.03em; } dialog h2 { font-size: 18px; }
 dialog.drawer { margin: 12px 12px 12px auto; height: calc(100dvh - 24px); max-height: none; width: min(580px, calc(100vw - 24px)); }
-.code { text-align: center; font-size: 26px !important; font-weight: 600 !important; letter-spacing: .35em; font-variant-numeric: tabular-nums; }
+.pin { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 4px repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 374px; width: 100%; margin: 0 auto; }
+.pin input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: text; }
+.pin span { display: grid; place-items: center; height: 60px; border-radius: 16px; background: var(--inset); box-shadow: inset 0 0 0 1px var(--line2); font: 700 24px/1 var(--display); } .pin span:nth-of-type(4) { grid-column: 5; }
+.pin .full { background: var(--panel); box-shadow: inset 0 0 0 1px var(--muted); } .pin input:focus ~ .next { box-shadow: inset 0 0 0 2px var(--cash), 0 0 0 4px color-mix(in srgb, var(--cash) 18%, transparent); }
+.pin.good span { background: color-mix(in srgb, var(--vert) 16%, transparent); box-shadow: inset 0 0 0 2px var(--cash); color: var(--cash); } .pin.wrong span { box-shadow: inset 0 0 0 2px var(--bad); } .pin.wait span { color: var(--muted); }
+.hint { text-align: center; min-height: 20px; margin-top: 8px; }
 #toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; display: grid; justify-items: center; gap: 8px; z-index: 80; width: max-content; max-width: min(480px, calc(100vw - 24px)); }
 .toast { background: var(--ink); color: var(--ink-text); border-radius: 22px; padding: 11px 20px; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; box-shadow: 0 12px 30px rgba(0, 0, 0, .3); } .toast.bad { background: #b91c1c; color: #fff; }
 .login { min-height: 100vh; display: grid; place-items: center; padding: 20px; } .login > .mode { position: fixed; right: 16px; top: 16px; }
@@ -187,4 +197,41 @@ details.more > summary { cursor: pointer; color: var(--text); font-size: 14px; f
   .grid3 { grid-template-columns: minmax(0, 1fr); } .panel, .block { padding: 18px; border-radius: 22px; } .deck { gap: 8px; margin: 22px 0 16px; } .card { padding: 11px 16px; } .live { font-size: 12.5px; border-radius: 16px; }
 }
 @media (max-width: 560px) { .bar { gap: 6px; } .bar .again { display: none; } .item { flex-wrap: wrap; } .item > .grow { flex: 1 1 160px; } dialog .in { padding: 20px; } }
-@media (prefers-reduced-motion: no-preference) { .btn, .nav > a, .nav-b, .card, .stat, .ib, .tabs button { transition: background .15s, border-color .15s, box-shadow .15s, color .15s; } .pop, .nav { transition: opacity .18s, transform .18s, visibility .18s; } }
+
+/* --- mouvement : jamais si l'appareil demande moins d'animations --- */
+@media (prefers-reduced-motion: no-preference) {
+  :root { --ease: cubic-bezier(.2, .8, .2, 1); }
+  .btn, .nav > a, .nav-b, .card, .stat, .ib, .tabs button, .item, .pop a, .pin span, input, select, textarea { transition: background .18s, border-color .18s, box-shadow .18s, color .18s, transform .25s var(--ease); }
+  .btn:active:not(:disabled), .ib:active, .tabs button:active, .who-b:active { transform: scale(.95); }
+  .card:hover, a.stat:hover { transform: translateY(-3px); } .card .ic, .medal .ic, .nav > a .ic { transition: transform .35s var(--ease); } .card:hover .ic { transform: scale(1.15) rotate(-6deg); } .brand:hover .medal .ic { transform: rotate(-20deg) scale(1.1); }
+  .nav-b .ic { transition: transform .25s var(--ease); } .open > .nav-b .ic { transform: rotate(180deg); } .mode:hover .ic { transform: rotate(18deg); } .mode .ic { transition: transform .35s var(--ease); animation: pop .35s var(--ease); }
+  .pop, .nav { transition: opacity .18s, transform .25s var(--ease), visibility .18s; }
+  .glide { transition: transform .4s var(--ease), width .4s var(--ease); }
+  .spin .ic { animation: turn .7s var(--ease); }
+  .count:not([hidden]) { animation: pop .4s var(--ease); }
+  .enter > *:not(.ghosts), .enter > .page > * { animation: rise .5s var(--ease) backwards; } .enter > :nth-child(2) { animation-delay: .05s; } .enter > :nth-child(3) { animation-delay: .1s; } .enter > :nth-child(4) { animation-delay: .15s; } .enter > :nth-child(5) { animation-delay: .2s; } .enter > :nth-child(n+6) { animation-delay: .25s; }
+  .enter > .page { animation: none; } .login .panel { animation: rise .6s var(--ease) backwards; } .login .medal { animation: float 5s ease-in-out infinite; }
+  .ghosts { animation: show .3s .15s backwards; } .ghosts i { animation: breathe 1.2s ease-in-out infinite alternate; } .ghosts i:nth-child(2) { animation-delay: .15s; } .ghosts i:nth-child(3) { animation-delay: .3s; }
+  .hero::before { animation: drift 12s ease-in-out infinite alternate; } .live::before { animation: beat 2.2s ease-out infinite; }
+  .grow-up .b { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .6s var(--ease) backwards; animation-delay: calc(.2s + var(--i) * 14ms); }
+  details[open] > :not(summary) { animation: show .3s; }
+  .pin .full { animation: pop .22s var(--ease); } .pin.wait span { animation: hop .7s ease-in-out infinite; } .pin.good span { animation: hop .35s var(--ease); } .pin.wrong { animation: shake .45s; }
+  .pin span:nth-of-type(2) { animation-delay: .05s !important; } .pin span:nth-of-type(3) { animation-delay: .1s !important; } .pin span:nth-of-type(4) { animation-delay: .15s !important; } .pin span:nth-of-type(5) { animation-delay: .2s !important; } .pin span:nth-of-type(6) { animation-delay: .25s !important; }
+  .pin:not(.wait):not(.good) span { animation-delay: 0s !important; }
+  .toast { animation: rise .35s var(--ease); transition: opacity .2s, transform .2s; } .toast.bye { opacity: 0; transform: translateY(10px); }
+  dialog, dialog::backdrop { opacity: 0; transition: opacity .2s, transform .3s var(--ease), display .2s allow-discrete, overlay .2s allow-discrete; } dialog { transform: translateY(14px) scale(.97); } dialog.drawer { transform: translateX(50px); }
+  dialog[open], dialog[open]::backdrop { opacity: 1; } dialog[open], dialog.drawer[open] { transform: none; }
+  @starting-style { dialog[open], dialog[open]::backdrop { opacity: 0; } dialog[open] { transform: translateY(14px) scale(.97); } dialog.drawer[open] { transform: translateX(50px); } }
+}
+.swap *, .swap *::before { transition: none !important; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes show { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes turn { from { transform: rotate(-360deg); } }
+@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes breathe { from { opacity: .45; } }
+@keyframes drift { to { transform: translate(-90px, 60px) scale(1.15); } }
+@keyframes beat { 60%, 100% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes hop { 40% { transform: translateY(-5px); } }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
