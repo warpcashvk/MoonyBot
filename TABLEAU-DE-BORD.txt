@@ -1,0 +1,60 @@
+TABLEAU DE BORD DE MOONYBOT
+===========================
+
+Le site tourne dans bot.py : rien d'autre à lancer. Sans la configuration
+ci-dessous, le bot fonctionne normalement, seul le site reste éteint.
+
+
+1. SUR LE PORTAIL DISCORD (une seule fois)
+   https://discord.com/developers/applications -> MoonyBot
+
+   - Onglet OAuth2 : clique « Reset Secret » et copie le Client Secret.
+   - Onglet OAuth2, partie Redirects : ajoute exactement
+       http://TON-IP:TON-PORT/auth/callback
+     avec l'adresse et le port du serveur Pterodactyl, puis enregistre.
+   - « Presence Intent » est déjà activé : la colonne de droite montre le staff
+     en ligne sur Discord. Rien à faire.
+
+
+2. DANS LE FICHIER .env DU VPS (ajoute ces lignes, garde les autres)
+
+       DISCORD_CLIENT_SECRET=le secret copié
+       DASH_URL=http://TON-IP:TON-PORT
+       DASH_PORT=TON-PORT
+
+   DASH_URL doit être l'adresse exacte tapée dans le navigateur, sans / à la fin.
+   DASH_PORT est inutile si Pterodactyl fournit SERVER_PORT.
+   Ne partage jamais ce fichier ni le secret, même en capture d'écran.
+
+
+3. INSTALLATION
+   Au démarrage, la console doit afficher :
+       Tableau de bord ouvert : http://TON-IP:TON-PORT
+   Si elle affiche « Tableau de bord désactivé », il manque une ligne du .env.
+
+
+4. PREMIÈRE CONNEXION
+   a. Sur Discord, un Fondateur tape :   /acces ajouter membre:@toi
+   b. Tu tapes :                         /2fa
+      Scanne le QR code avec Google Authenticator (ou Authy, Aegis...), puis
+      confirme avec le code à 6 chiffres.
+   c. Ouvre http://TON-IP:TON-PORT, clique « Se connecter avec Discord », puis
+      entre le code à 6 chiffres.
+
+   /acces retirer               coupe l'accès immédiatement
+   /acces liste                 montre qui a accès
+   /acces reinitialiser-2fa     si quelqu'un change de téléphone
+
+   Les droits suivent le grade Discord : Support, Modérateur, Administrateur,
+   Fondateur. Perdre son grade coupe l'accès tout de suite.
+
+
+5. TÉLÉPHONE PERDU PAR LE SEUL FONDATEUR
+   Crée data/reset-2fa.txt sur le VPS avec ton identifiant Discord dedans,
+   redémarre le bot, puis retape /2fa. Le fichier est effacé après lecture.
+
+
+6. HTTPS (recommandé)
+   Mets DASH_CERT et DASH_KEY dans le .env (chemins du certificat et de sa clé)
+   et DASH_URL en https://. Pense à la redirection Discord.
+   Sans certificat, la connexion n'est pas chiffrée : évite les Wi-Fi publics.

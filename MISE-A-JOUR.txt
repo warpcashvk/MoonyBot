@@ -1,0 +1,28 @@
+MISE A JOUR AUTOMATIQUE DE MOONYBOT
+===================================
+
+À chaque redémarrage, le bot du VPS récupère la branche main du dépôt GitHub.
+Il ne touche jamais à data/ (niveaux, avertissements, tickets...), logs/ ni .env.
+Si GitHub est en panne ou si le code reçu a une erreur de syntaxe, il démarre
+avec les fichiers qu'il a déjà.
+
+
+INSTALLATION (une seule fois)
+
+1. Dans le .env du VPS, ajoute (garde les autres lignes) :
+     GITHUB_REPO=compte/depot
+   Dépôt public : aucun jeton à créer.
+   Dépôt privé : ajoute GITHUB_TOKEN avec un jeton « fine-grained » limité à ce
+   dépôt, permission Contents en Read-only.
+
+2. Dépose bot.py et maj.py à la racine du bot sur le VPS, puis redémarre.
+   La console doit afficher « [mise à jour] N fichier(s) mis à jour. »
+
+
+À SAVOIR
+
+- Un fichier de code modifié à la main sur le VPS est remplacé au redémarrage :
+  les changements se font dans le dépôt.
+- Ce dépôt est public : jamais de jeton, d'adresse de serveur, ni de donnée de
+  joueur dedans, même dans un commit effacé ensuite.
+- Pour couper la mise à jour : retire GITHUB_REPO du .env du VPS.

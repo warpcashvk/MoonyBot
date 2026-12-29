@@ -1,0 +1,34 @@
+# Secrets : jamais dans le dépôt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+
+# Données des joueurs et journaux
+data/
+logs/
+*.db
+*.db-*
+*.sqlite*
+*.log
+sauvegardes/
+transcripts/
+
+# Paquets de transfert
+transfert-vps/
+*.zip
+
+# Python, éditeurs, système
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.nouveau
+requirements.nouveau.txt
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
