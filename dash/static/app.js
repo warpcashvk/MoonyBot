@@ -136,7 +136,7 @@ function askText(title, label, opts = {}) {
 
 // ---------------------------------------------------------------- connexion
 const ERRORS = { trop: "Trop de tentatives. Attends 10 minutes.", session: "La connexion a expiré, recommence.", annule: "Connexion annulée sur Discord.",
-  discord: "Discord n'a pas confirmé ton identité. Réessaie.", acces: "Ce compte Discord n'a pas accès. Un Fondateur peut l'ouvrir avec /acces ajouter." };
+  discord: "Discord n'a pas confirmé ton identité. Réessaie.", acces: "Ce compte Discord n'a pas accès. Un Fondateur peut l'ouvrir avec /access add." };
 function loginPage(step) {
   const app = document.getElementById("app"), m = /^#erreur=(\w+)/.exec(location.hash);
   const err = m && ERRORS[m[1]];

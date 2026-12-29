@@ -34,16 +34,16 @@ ci-dessous, le bot fonctionne normalement, seul le site reste éteint.
 
 
 4. PREMIÈRE CONNEXION
-   a. Sur Discord, un Fondateur tape :   /acces ajouter membre:@toi
+   a. Sur Discord, un Fondateur tape :   /access add membre:@toi
    b. Tu tapes :                         /2fa
       Scanne le QR code avec Google Authenticator (ou Authy, Aegis...), puis
       confirme avec le code à 6 chiffres.
    c. Ouvre http://TON-IP:TON-PORT, clique « Se connecter avec Discord », puis
       entre le code à 6 chiffres.
 
-   /acces retirer               coupe l'accès immédiatement
-   /acces liste                 montre qui a accès
-   /acces reinitialiser-2fa     si quelqu'un change de téléphone
+   /access remove               coupe l'accès immédiatement
+   /access list                 montre qui a accès
+   /access reset-2fa            si quelqu'un change de téléphone
 
    Les droits suivent le grade Discord : Support, Modérateur, Administrateur,
    Fondateur. Perdre son grade coupe l'accès tout de suite.

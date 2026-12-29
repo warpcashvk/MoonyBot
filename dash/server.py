@@ -154,7 +154,7 @@ class Dash:
                                  request.headers.get("User-Agent", "")[:300])
 
     async def access(self, user_id: int) -> tuple[discord.Member | None, int, object]:
-        """Vérifié à chaque requête : présent sur le serveur, encore staff, autorisé par /acces."""
+        """Vérifié à chaque requête : présent sur le serveur, encore staff, autorisé par /access."""
         row = await self.db.fetchone("SELECT * FROM dash_access WHERE user_id=?", user_id)
         member = self.guild.get_member(user_id)
         level = auth.dash_level(member) if member else 0
@@ -325,7 +325,7 @@ class Dash:
             await safe_dm(member, embed=card(
                 "🔐 Nouvelle connexion au tableau de bord",
                 f"Une connexion à ton compte vient d'être faite depuis une nouvelle adresse : `{ip}`.\n\n"
-                "Ce n'est pas toi ? Préviens un Fondateur tout de suite : `/acces retirer` coupe l'accès.",
+                "Ce n'est pas toi ? Préviens un Fondateur tout de suite : `/access remove` coupe l'accès.",
                 config.COLOR_WARN))
         await self.db.execute("UPDATE dash_access SET last_ip=?, last_login=? WHERE user_id=?", ip, now(), s.user_id)
         resp = web.json_response({"ok": True})

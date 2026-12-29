@@ -78,15 +78,17 @@ class Utility(commands.Cog):
             "Clic droit sur un message → **Applications → Signaler ce message**"))
         if staff_level(interaction.user) >= 1:
             e.add_field(name="🛡️ Support", inline=False, value=(
-                "`/avertir` `/avertissements` `/timeout` `/fin-timeout` `/note` `/notes` `/ralenti` `/sondage`"))
+                "`/warn` `/warnings` `/timeout` `/untimeout` `/note` `/notes` `/slowmode` `/poll`"))
             e.add_field(name="⚔️ Modérateurs", inline=False, value=(
-                "`/retirer-avertissement` `/expulser` `/bannir` `/bannir-temp` `/debannir` `/purge` "
-                "`/verrouiller` `/deverrouiller` `/annonce` `/giveaway`"))
+                "`/unwarn` `/kick` `/ban` `/tempban` `/unban` `/purge` "
+                "`/lock` `/unlock` `/announce` `/giveaway`"))
             e.add_field(name="👑 Administrateurs", inline=False, value=(
-                "`/effacer-avertissements` `/xp` `/antiraid` `/sauvegarde` `/stats`"))
-            e.add_field(name="🎟️ Tickets", inline=False, value="`/ticket ajouter` `/ticket retirer` `/ticket fermer`")
+                "`/clear-warnings` `/xp` `/antiraid` `/backup` `/stats`"))
+            e.add_field(name="🎟️ Tickets", inline=False, value="`/ticket add` `/ticket remove` `/ticket close`")
         if staff_level(interaction.user) >= config.STAFF_LEVELS["fondateur"]:
-            e.add_field(name="🔒 Fondateurs", inline=False, value="`/restart` · redémarrer et mettre à jour le bot")
+            e.add_field(name="🔒 Fondateurs", inline=False, value=(
+                "`/restart` · redémarrer et mettre à jour le bot\n"
+                "`/market` · veille des prix\n`/access` · accès au tableau de bord"))
         await interaction.response.send_message(embed=e, ephemeral=True)
 
     @app_commands.command(name="infos-serveur", description="Informations sur le serveur")
@@ -132,7 +134,7 @@ class Utility(commands.Cog):
         r = discord.utils.get(guild.roles, name=value)
         return (r.mention, discord.AllowedMentions(roles=[r])) if r else (None, discord.AllowedMentions.none())
 
-    @app_commands.command(name="annonce", description="Publier une annonce mise en forme")
+    @app_commands.command(name="announce", description="Publier une annonce mise en forme")
     @app_commands.describe(message="Texte de l'annonce (\\n pour aller à la ligne)",
                            couleur="Couleur de l'annonce")
     @app_commands.choices(ping=PINGS, couleur=[app_commands.Choice(name=n, value=v) for n, v in (
@@ -152,7 +154,7 @@ class Utility(commands.Cog):
         await salon.send(content=content, embed=e, allowed_mentions=allowed)
         await interaction.response.send_message(f"📢 Annonce publiée dans {salon.mention}.", ephemeral=True)
 
-    @app_commands.command(name="sondage", description="Créer un sondage (réponses séparées par ;)")
+    @app_commands.command(name="poll", description="Créer un sondage (réponses séparées par ;)")
     @app_commands.describe(reponses="Ex. : Oui;Non;Peut-être (2 à 10)", duree_heures="Durée en heures (1 à 768)",
                            salon="Salon du sondage (par défaut : événements)")
     @app_commands.choices(ping=PINGS)
@@ -172,7 +174,7 @@ class Utility(commands.Cog):
         await interaction.response.send_message(f"📊 Sondage publié dans {ch.mention}.", ephemeral=True)
 
     # -------------------------------------------------------------- giveaways
-    @giveaway.command(name="lancer", description="Lancer un giveaway")
+    @giveaway.command(name="start", description="Lancer un giveaway")
     @app_commands.describe(duree="Ex. : 30m, 2h, 3j", gagnants="Nombre de gagnants",
                            guilde_seulement="Réserver aux membres de la guilde")
     async def gw_start(self, interaction: discord.Interaction, prix: str, duree: str,
@@ -265,7 +267,7 @@ class Utility(commands.Cog):
         for gw in await self.bot.db.fetchall("SELECT * FROM giveaways WHERE ended=0 AND ends_at<=?", now()):
             await self.end_giveaway(gw)
 
-    @giveaway.command(name="terminer", description="Terminer un giveaway maintenant")
+    @giveaway.command(name="end", description="Terminer un giveaway maintenant")
     async def gw_end(self, interaction: discord.Interaction, message_id: str):
         gw = await self.bot.db.fetchone("SELECT * FROM giveaways WHERE message_id=? AND ended=0", int(message_id))
         if gw is None:
@@ -273,7 +275,7 @@ class Utility(commands.Cog):
         await interaction.response.send_message("Giveaway terminé.", ephemeral=True)
         await self.end_giveaway(gw)
 
-    @giveaway.command(name="relancer", description="Tirer de nouveaux gagnants")
+    @giveaway.command(name="reroll", description="Tirer de nouveaux gagnants")
     async def gw_reroll(self, interaction: discord.Interaction, message_id: str):
         gw = await self.bot.db.fetchone("SELECT * FROM giveaways WHERE message_id=? AND ended=1", int(message_id))
         if gw is None:
@@ -363,7 +365,7 @@ class Utility(commands.Cog):
             old.unlink(missing_ok=True)
         return f"structure_{stamp}.json", data
 
-    @app_commands.command(name="sauvegarde", description="Sauvegarder la configuration du serveur et la base du bot")
+    @app_commands.command(name="backup", description="Sauvegarder la configuration du serveur et la base du bot")
     @staff_only("admin")
     async def save(self, interaction: discord.Interaction):
         name, data = self.backup(interaction.guild)

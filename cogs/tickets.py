@@ -264,7 +264,7 @@ margin-top:4px;border-radius:4px}}a{{color:#00a8fc}}</style>
         return page, count
 
     # -------------------------------------------------------------- commandes
-    @ticket.command(name="ajouter", description="Ajouter un membre à ce ticket")
+    @ticket.command(name="add", description="Ajouter un membre à ce ticket")
     async def add(self, interaction: discord.Interaction, membre: discord.Member):
         t = await self.get_ticket(interaction.channel.id)
         if t is None or not can_handle(interaction.user, t["type"]):
@@ -274,7 +274,7 @@ margin-top:4px;border-radius:4px}}a{{color:#00a8fc}}</style>
         await interaction.response.send_message(embed=card("➕ Membre ajouté", f"{membre.mention} a rejoint le "
                                                                               "ticket.", config.COLOR_OK))
 
-    @ticket.command(name="retirer", description="Retirer un membre de ce ticket")
+    @ticket.command(name="remove", description="Retirer un membre de ce ticket")
     async def remove(self, interaction: discord.Interaction, membre: discord.Member):
         t = await self.get_ticket(interaction.channel.id)
         if t is None or not can_handle(interaction.user, t["type"]):
@@ -283,7 +283,7 @@ margin-top:4px;border-radius:4px}}a{{color:#00a8fc}}</style>
         await interaction.response.send_message(embed=card("➖ Membre retiré", f"{membre.mention} n'a plus accès "
                                                                               "au ticket.", config.COLOR_GREY))
 
-    @ticket.command(name="fermer", description="Fermer ce ticket")
+    @ticket.command(name="close", description="Fermer ce ticket")
     async def close_cmd(self, interaction: discord.Interaction):
         await self.close_ticket(interaction)
 

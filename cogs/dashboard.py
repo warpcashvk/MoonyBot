@@ -1,4 +1,4 @@
-"""Tableau de bord web : lancement du site, commandes /acces et /2fa, messages programmés, invitations de guilde.
+"""Tableau de bord web : lancement du site, commandes /access et /2fa, messages programmés, invitations de guilde.
 
 Le site tourne dans le même programme que le bot. Sans configuration (voir TABLEAU-DE-BORD.txt), le bot fonctionne
 normalement et le site reste éteint.
@@ -29,7 +29,7 @@ def founder(interaction: discord.Interaction) -> bool:
 
 
 class Dashboard(commands.Cog):
-    acces = app_commands.Group(name="acces", description="Accès au tableau de bord (Fondateurs)", guild_only=True,
+    acces = app_commands.Group(name="access", description="Accès au tableau de bord (Fondateurs)", guild_only=True,
                                default_permissions=discord.Permissions(administrator=True))
 
     def __init__(self, bot):
@@ -147,8 +147,8 @@ class Dashboard(commands.Cog):
             "Ajoute-le à la main depuis le tableau de bord si tout est normal."),
             content=modo.mention if modo else None)
 
-    # -------------------------------------------------------------- /acces
-    @acces.command(name="ajouter", description="Autoriser un membre du staff à utiliser le tableau de bord")
+    # -------------------------------------------------------------- /access
+    @acces.command(name="add", description="Autoriser un membre du staff à utiliser le tableau de bord")
     async def add(self, interaction: discord.Interaction, membre: discord.Member):
         if not founder(interaction):
             return await interaction.response.send_message("⛔ Réservé aux Fondateurs.", ephemeral=True)
@@ -167,7 +167,7 @@ class Dashboard(commands.Cog):
             "🖥️ Accès au tableau de bord donné", config.COLOR_INFO, membre,
             f"{membre.mention} · par {interaction.user.mention}"))
 
-    @acces.command(name="retirer", description="Retirer l'accès au tableau de bord (coupe tout de suite)")
+    @acces.command(name="remove", description="Retirer l'accès au tableau de bord (coupe tout de suite)")
     async def remove(self, interaction: discord.Interaction, membre: discord.User):
         if not founder(interaction):
             return await interaction.response.send_message("⛔ Réservé aux Fondateurs.", ephemeral=True)
@@ -185,7 +185,7 @@ class Dashboard(commands.Cog):
             "🔒 Accès au tableau de bord retiré", config.COLOR_WARN, membre,
             f"{membre.mention} · par {interaction.user.mention}"))
 
-    @acces.command(name="liste", description="Voir qui peut utiliser le tableau de bord")
+    @acces.command(name="list", description="Voir qui peut utiliser le tableau de bord")
     async def list_(self, interaction: discord.Interaction):
         if not founder(interaction):
             return await interaction.response.send_message("⛔ Réservé aux Fondateurs.", ephemeral=True)
@@ -199,7 +199,7 @@ class Dashboard(commands.Cog):
         await interaction.response.send_message(
             embed=card("🖥️ Accès au tableau de bord", "\n".join(lines) or "Personne pour l'instant."), ephemeral=True)
 
-    @acces.command(name="reinitialiser-2fa", description="Effacer le code 2FA de quelqu'un (téléphone perdu)")
+    @acces.command(name="reset-2fa", description="Effacer le code 2FA de quelqu'un (téléphone perdu)")
     async def reset(self, interaction: discord.Interaction, membre: discord.Member):
         if not founder(interaction):
             return await interaction.response.send_message("⛔ Réservé aux Fondateurs.", ephemeral=True)
@@ -223,11 +223,11 @@ class Dashboard(commands.Cog):
         row = await self.bot.db.fetchone("SELECT * FROM dash_access WHERE user_id=?", interaction.user.id)
         if row is None or not dash_level(interaction.user):
             return await interaction.response.send_message(
-                "⛔ Tu n'as pas accès au tableau de bord. Un Fondateur peut te l'ouvrir avec `/acces ajouter`.",
+                "⛔ Tu n'as pas accès au tableau de bord. Un Fondateur peut te l'ouvrir avec `/access add`.",
                 ephemeral=True)
         if row["totp_ok"]:
             return await interaction.response.send_message(
-                "✅ Ta 2FA est déjà active. Téléphone perdu ? Demande à un Fondateur : `/acces reinitialiser-2fa`.",
+                "✅ Ta 2FA est déjà active. Téléphone perdu ? Demande à un Fondateur : `/access reset-2fa`.",
                 ephemeral=True)
         secret = new_secret()
         if not await self.bot.db.change("UPDATE dash_access SET totp=?, totp_last=0 WHERE user_id=? AND totp_ok=0",

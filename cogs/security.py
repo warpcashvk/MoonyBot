@@ -37,7 +37,7 @@ RULES = {
 
 DEFAULT_BAD_WORDS = """# Un mot ou une expression par ligne. Les accents et majuscules sont ignorés.
 # Les lignes qui commencent par # sont des commentaires.
-# Après modification : /antiraid recharger-mots
+# Après modification : /antiraid reload-words
 connard
 connasse
 encule
@@ -247,7 +247,7 @@ class Security(commands.Cog):
                 ("rouge", "• Vérification du serveur au maximum"),
                 ("rouge", "• Bouton du règlement suspendu"),
                 ("jaune", f"• Fin automatique dans {config.RAID_AUTO_OFF // 60} min")), inline=False)
-            e.add_field(name="🛠️ Couper maintenant", value="`/antiraid desactiver`", inline=False)
+            e.add_field(name="🛠️ Couper maintenant", value="`/antiraid disable`", inline=False)
             await send_log(guild, "rapports", e, content=admin.mention if admin else None)
         else:
             level = int(await self.bot.db.get_setting("raid_level", 2))
@@ -267,17 +267,17 @@ class Security(commands.Cog):
     async def _wait(self):
         await self.bot.wait_until_ready()
 
-    @antiraid.command(name="activer", description="Activer le mode anti-raid")
+    @antiraid.command(name="enable", description="Activer le mode anti-raid")
     async def raid_on(self, interaction: discord.Interaction):
         await interaction.response.send_message("🚨 Mode anti-raid activé.", ephemeral=True)
         await self.set_raid(interaction.guild, True, f"Activé par {interaction.user.mention}")
 
-    @antiraid.command(name="desactiver", description="Désactiver le mode anti-raid")
+    @antiraid.command(name="disable", description="Désactiver le mode anti-raid")
     async def raid_off(self, interaction: discord.Interaction):
         await interaction.response.send_message("✅ Mode anti-raid désactivé.", ephemeral=True)
         await self.set_raid(interaction.guild, False, f"Désactivé par {interaction.user.mention}")
 
-    @antiraid.command(name="recharger-mots", description="Recharger la liste des mots interdits")
+    @antiraid.command(name="reload-words", description="Recharger la liste des mots interdits")
     async def reload_words(self, interaction: discord.Interaction):
         self.bad_re = self.load_bad_words()
         await interaction.response.send_message("🔄 Liste des mots interdits rechargée.", ephemeral=True)

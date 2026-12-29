@@ -55,7 +55,7 @@ class Moderation(commands.Cog):
         self.bot = bot
         bot.add_view(ReportView(self))
         self.ctx_report = app_commands.ContextMenu(name="Signaler ce message", callback=self.report_message)
-        self.ctx_warns = app_commands.ContextMenu(name="Voir les avertissements", callback=self.ctx_warnings)
+        self.ctx_warns = app_commands.ContextMenu(name="View warnings", callback=self.ctx_warnings)
         self.ctx_warns.default_permissions = discord.Permissions(moderate_members=True)
         bot.tree.add_command(self.ctx_report)
         bot.tree.add_command(self.ctx_warns)
@@ -72,7 +72,7 @@ class Moderation(commands.Cog):
         return True
 
     # -------------------------------------------------------------- avertissements
-    @app_commands.command(name="avertir", description="Donner un avertissement à un membre")
+    @app_commands.command(name="warn", description="Donner un avertissement à un membre")
     @staff("support")
     async def warn(self, interaction: discord.Interaction, membre: discord.Member, raison: str):
         if not await self._check_target(interaction, membre):
@@ -84,7 +84,7 @@ class Moderation(commands.Cog):
             msg += f"\n➡️ Sanction automatique : **{applied}**."
         await interaction.followup.send(msg, ephemeral=True)
 
-    @app_commands.command(name="avertissements", description="Voir les avertissements d'un membre")
+    @app_commands.command(name="warnings", description="Voir les avertissements d'un membre")
     @staff("support")
     async def warnings(self, interaction: discord.Interaction, membre: discord.User):
         await interaction.response.send_message(embed=await self.warns_embed(membre), ephemeral=True)
@@ -102,7 +102,7 @@ class Moderation(commands.Cog):
             e.add_field(name=f"#{r['id']} · <t:{r['created_at']}:d>", value=f"{r['reason']}\nPar {who}", inline=False)
         return e
 
-    @app_commands.command(name="retirer-avertissement", description="Supprimer un avertissement par son numéro")
+    @app_commands.command(name="unwarn", description="Supprimer un avertissement par son numéro")
     @staff("modo")
     async def unwarn(self, interaction: discord.Interaction, numero: int):
         row = await self.bot.db.fetchone("SELECT * FROM warns WHERE id=?", numero)
@@ -116,7 +116,7 @@ class Moderation(commands.Cog):
         e.add_field(name="🛡️ Retiré par", value=interaction.user.mention, inline=True)
         await send_log(interaction.guild, "rapports", e)
 
-    @app_commands.command(name="effacer-avertissements", description="Effacer tous les avertissements d'un membre")
+    @app_commands.command(name="clear-warnings", description="Effacer tous les avertissements d'un membre")
     @staff("admin")
     async def clearwarns(self, interaction: discord.Interaction, membre: discord.User):
         await self.bot.db.execute("DELETE FROM warns WHERE user_id=?", membre.id)
@@ -141,14 +141,14 @@ class Moderation(commands.Cog):
         await interaction.response.send_message(f"⏳ {membre.mention} est muet pour {fmt_duration(seconds)}.",
                                                 ephemeral=True)
 
-    @app_commands.command(name="fin-timeout", description="Retirer le timeout d'un membre")
+    @app_commands.command(name="untimeout", description="Retirer le timeout d'un membre")
     @staff("support")
     async def untimeout(self, interaction: discord.Interaction, membre: discord.Member):
         await membre.timeout(None, reason=f"Retiré par {interaction.user}")
         await log_sanction(interaction.guild, "fin de timeout", membre, interaction.user, "Retiré manuellement")
         await interaction.response.send_message(f"✅ Timeout de {membre.mention} retiré.", ephemeral=True)
 
-    @app_commands.command(name="expulser", description="Expulser un membre du serveur")
+    @app_commands.command(name="kick", description="Expulser un membre du serveur")
     @staff("modo")
     async def kick(self, interaction: discord.Interaction, membre: discord.Member, raison: str):
         if not await self._check_target(interaction, membre):
@@ -176,14 +176,14 @@ class Moderation(commands.Cog):
         txt = f"pour {fmt_duration(seconds)}" if seconds else "définitivement"
         await interaction.response.send_message(f"🔨 {user} a été banni {txt}.", ephemeral=True)
 
-    @app_commands.command(name="bannir", description="Bannir définitivement un membre")
+    @app_commands.command(name="ban", description="Bannir définitivement un membre")
     @app_commands.describe(supprimer_jours="Supprimer ses messages des X derniers jours (0 à 7)")
     @staff("modo")
     async def ban(self, interaction: discord.Interaction, membre: discord.User, raison: str,
                   supprimer_jours: app_commands.Range[int, 0, 7] = 0):
         await self._ban(interaction, membre, raison, None, supprimer_jours)
 
-    @app_commands.command(name="bannir-temp", description="Bannir un membre pour une durée (ex. 3j, 1sem)")
+    @app_commands.command(name="tempban", description="Bannir un membre pour une durée (ex. 3j, 1sem)")
     @staff("modo")
     async def tempban(self, interaction: discord.Interaction, membre: discord.User, duree: str, raison: str):
         seconds = parse_duration(duree)
@@ -191,7 +191,7 @@ class Moderation(commands.Cog):
             return await interaction.response.send_message("Durée invalide. Ex. : 12h, 3j, 1sem.", ephemeral=True)
         await self._ban(interaction, membre, raison, seconds, 0)
 
-    @app_commands.command(name="debannir", description="Lever le bannissement d'un utilisateur (identifiant)")
+    @app_commands.command(name="unban", description="Lever le bannissement d'un utilisateur (identifiant)")
     @staff("modo")
     async def unban(self, interaction: discord.Interaction, identifiant: str, raison: str = "Levée du bannissement"):
         try:
@@ -243,19 +243,19 @@ class Moderation(commands.Cog):
         self.bot.automod_deleted.add(m.id)
         return True
 
-    @app_commands.command(name="ralenti", description="Mode lent du salon en secondes (0 pour désactiver)")
+    @app_commands.command(name="slowmode", description="Mode lent du salon en secondes (0 pour désactiver)")
     @staff("support")
     async def slowmode(self, interaction: discord.Interaction, secondes: app_commands.Range[int, 0, 21600]):
         await interaction.channel.edit(slowmode_delay=secondes)
         await interaction.response.send_message(f"🐢 Mode lent : {secondes} s.", ephemeral=True)
 
-    @app_commands.command(name="verrouiller", description="Empêcher les membres d'écrire dans ce salon")
+    @app_commands.command(name="lock", description="Empêcher les membres d'écrire dans ce salon")
     @staff("modo")
     async def lock(self, interaction: discord.Interaction, raison: str = "Salon verrouillé par le staff"):
         await self._set_lock(interaction.channel, False)
         await interaction.response.send_message(f"🔒 Salon verrouillé : {raison}")
 
-    @app_commands.command(name="deverrouiller", description="Rouvrir l'écriture dans ce salon")
+    @app_commands.command(name="unlock", description="Rouvrir l'écriture dans ce salon")
     @staff("modo")
     async def unlock(self, interaction: discord.Interaction):
         await self._set_lock(interaction.channel, None)

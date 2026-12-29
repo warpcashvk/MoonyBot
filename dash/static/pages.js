@@ -202,7 +202,7 @@ PAGES.reglages = async (page, alive) => {
 // ---------------------------------------------------------------- accès et journal
 PAGES.acces = async (page, alive) => {
   const d = await get("/api/access"); if (!alive()) return;
-  fill(page, head("Accès et journal", "Pour ajouter ou retirer quelqu'un, utilise /acces sur le serveur Discord.", btn("Actualiser", refresh)),
+  fill(page, head("Accès et journal", "Pour ajouter ou retirer quelqu'un, utilise /access sur le serveur Discord.", btn("Actualiser", refresh)),
     h("div", { class: "panel" }, h("h2", {}, "Personnes autorisées"), h("div", { class: "list" }, d.access.map(a => person(a.user, `${a.grade} · dernière connexion : ${a.last ? date(a.last) : "jamais"}`, a.online && tag("en ligne", "ok"), !a.active ? tag("suspendu", "bad") : a.twofa ? tag("2FA active", "ok") : tag("2FA à faire", "gold"), a.online && btn("Déconnecter", async () => { toast((await post(`/api/access/${a.user.id}/disconnect`)).message); refresh(); }, "mini ghost"))))),
     h("div", { class: "panel" }, h("h2", {}, "Journal (150 dernières entrées)"), d.audit.length ? h("div", { class: "list" }, d.audit.map(x => person(x.user, `${x.action}${x.detail ? " · " + x.detail : ""}`, h("span", { class: "small muted" }, date(x.at))))) : empty("Vide.")));
 };

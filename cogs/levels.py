@@ -138,12 +138,12 @@ class Levels(commands.Cog):
         await interaction.response.send_message(embed=embed("🏆 Classement Moonasty",
                                                             "\n".join(lines) or "Personne pour l'instant."))
 
-    @xp_group.command(name="ajouter", description="Ajouter de l'XP à un membre")
+    @xp_group.command(name="add", description="Ajouter de l'XP à un membre")
     async def xp_add(self, interaction: discord.Interaction, membre: discord.Member, montant: int):
         await self.give_xp(membre, montant)
         await interaction.response.send_message(f"➕ {montant} XP pour {membre.mention}.", ephemeral=True)
 
-    @xp_group.command(name="reinitialiser", description="Remettre à zéro le niveau d'un membre")
+    @xp_group.command(name="reset", description="Remettre à zéro le niveau d'un membre")
     async def xp_reset(self, interaction: discord.Interaction, membre: discord.Member):
         await self.bot.db.execute("DELETE FROM xp WHERE user_id=?", membre.id)
         await self.sync_level_role(membre, 0)

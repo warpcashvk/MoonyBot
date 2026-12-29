@@ -337,7 +337,7 @@ class Market(commands.Cog):
         log.exception("Veille des prix : erreur", exc_info=exc)
 
     # -------------------------------------------------------------- commande
-    @app_commands.command(name="marche", description="Voir les items du Warp Cash battus par la concurrence")
+    @app_commands.command(name="market", description="Voir les items du Warp Cash battus par la concurrence")
     @app_commands.default_permissions(administrator=True)
     async def market(self, interaction: discord.Interaction):
         if staff_level(interaction.user) < config.STAFF_LEVELS["fondateur"]:

@@ -212,7 +212,7 @@ def intro(key, m, r):
         e.add_field(name="📉 Veille des prix", inline=False,
                     value=f"Toutes les {C.MARKET_CHECK_MINUTES} min, MoonyBot compare nos shops au reste du serveur "
                           "et à l'HDV. Dès qu'un joueur **vend moins cher** ou **rachète plus cher** que nous, "
-                          "une alerte arrive ici. `/marche` affiche l'état complet à tout moment.")
+                          "une alerte arrive ici. `/market` affiche l'état complet à tout moment.")
         return None, [e]
 
     # ------------------------------------------------------------ ÉVÉNEMENTS
@@ -253,15 +253,15 @@ def intro(key, m, r):
     # ------------------------------------------------------------ STAFF
     if key == "discussion_staff":
         e = card("🛡️ Bienvenue dans l'espace staff", "Les commandes utiles, selon ton rang :\n" + LINE, C.STEEL)
-        e.add_field(name="🎫 Support", inline=False, value="`/avertir` `/avertissements` `/timeout` `/fin-timeout` "
-                                                          "`/note` `/notes` `/ralenti` `/sondage`")
-        e.add_field(name="🔨 Modérateur", inline=False, value="`/expulser` `/bannir` `/bannir-temp` `/debannir` "
-                                                             "`/purge` `/verrouiller` `/deverrouiller` "
-                                                             "`/giveaway` `/annonce` `/retirer-avertissement`")
-        e.add_field(name="⚙️ Administrateur", inline=False, value="`/effacer-avertissements` `/xp` `/antiraid` "
-                                                                 "`/sauvegarde` `/stats`")
-        e.add_field(name="🎫 Dans un ticket", inline=False, value="`/ticket ajouter` `/ticket retirer` "
-                                                                 "`/ticket fermer`")
+        e.add_field(name="🎫 Support", inline=False, value="`/warn` `/warnings` `/timeout` `/untimeout` "
+                                                          "`/note` `/notes` `/slowmode` `/poll`")
+        e.add_field(name="🔨 Modérateur", inline=False, value="`/kick` `/ban` `/tempban` `/unban` "
+                                                             "`/purge` `/lock` `/unlock` "
+                                                             "`/giveaway` `/announce` `/unwarn`")
+        e.add_field(name="⚙️ Administrateur", inline=False, value="`/clear-warnings` `/xp` `/antiraid` "
+                                                                 "`/backup` `/stats`")
+        e.add_field(name="🎫 Dans un ticket", inline=False, value="`/ticket add` `/ticket remove` "
+                                                                 "`/ticket close`")
         return "staff", [e]
     if key == "rapports":
         e = card("🛡️ Rapports de modération",
