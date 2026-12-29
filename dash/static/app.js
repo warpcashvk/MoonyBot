@@ -100,13 +100,6 @@ function modal(build, drawer) {
   d.showModal();
   return close;
 }
-/* Code accepté : les chiffres se rassemblent, un cercle bleu s'enroule autour, puis la coche se dessine. */
-function ring() {
-  const NS = "http://www.w3.org/2000/svg", make = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
-  const svg = make("svg", { class: "ring", viewBox: "0 0 120 120", "aria-hidden": "true" }), c = (cls, r) => make("circle", { class: cls, cx: 60, cy: 60, r, pathLength: 1 });
-  svg.append(c("r0", 52), c("r1", 52), c("r2", 45), c("r3", 52), make("path", { class: "ck", d: "M42 61l12 12 25-26", pathLength: 1 }));
-  return svg;
-}
 /* Code 2FA en 6 cases, envoyé tout seul au 6e chiffre. Un code n'est envoyé qu'une fois : le bot limite les essais. */
 function codeInput(send, done, error) {
   const i = h("input", { inputMode: "numeric", autocomplete: "one-time-code", maxLength: 12, "aria-label": "Code à 6 chiffres, validé automatiquement" });
@@ -124,10 +117,8 @@ function codeInput(send, done, error) {
     box.busy = i.readOnly = true; pin.className = "pin wait"; say("Vérification…");
     try {
       const r = await send(i.value);
-      const mid = pin.getBoundingClientRect();
-      cells.forEach((c, k) => { const b = c.getBoundingClientRect(); c.style.setProperty("--dx", mid.left + mid.width / 2 - b.left - b.width / 2 + (k - 2.5) * 13 + "px"); });
-      pin.append(ring()); pin.className = "pin good"; say("Code accepté.");
-      setTimeout(() => done(r), still.matches ? 450 : 1650);
+      pin.className = "pin good"; say("Code accepté.");
+      setTimeout(() => done(r), 450);
     } catch (e) {
       box.busy = i.readOnly = false; pin.className = "pin wrong"; i.value = ""; draw(); say(e.message, true); i.focus();
       setTimeout(() => pin.classList.remove("wrong"), 500);
