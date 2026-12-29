@@ -38,23 +38,20 @@ const openBtn = u => u && btn("Fiche", () => openMember(u.id), "mini ghost");
 PAGES.accueil = async (page, alive) => {
   const d = await get("/api/overview"); if (!alive()) return;
   setCounts(d);
-  const card = (k, title, text, n, label) => allowed(k) && h("a", { class: "card", href: "#" + k }, h("img", { src: `/${k}.png`, alt: "" }), h("span", { class: "badge" }, icon(k)), h("div", { class: "txt" }, h("b", {}, title), h("p", {}, text), h("small", {}, h("b", { class: "num" }, n), " " + label)));
+  const card = (k, title, n, label) => allowed(k) && h("a", { class: "card" + (n ? " busy" : ""), href: "#" + k }, icon(k), h("span", { class: "grow" }, h("b", {}, title), h("small", {}, label)), h("strong", { class: "num" }, n));
   const stat = (n, label, k) => h(k && allowed(k) ? "a" : "div", { class: "stat", href: k && allowed(k) ? "#" + k : undefined }, h("b", { class: "num" }, n), h("span", {}, label));
-  const title = (t, k, more) => h("div", { class: "row between" }, h("h2", { class: "sec" }, t), k && allowed(k) && h("a", { class: "more", href: "#" + k }, more || "Voir tout"));
+  const title = t => h("h2", { class: "sec" }, t);
   const s = (n, one, many) => n > 1 ? many : one;
-  fill(page, h("section", { class: "hero" }, h("img", { class: "moon", src: "/lune.png", alt: "" }), h("div", { class: "txt" }, h("p", { class: "cap" }, "Tableau de bord", h("i", { "aria-hidden": "true" }, "× × ×")), h("h1", {}, pixelText(S.me.server) || S.me.server), h("p", {}, `Bonjour ${S.me.user.name}. Bot en ligne depuis ${span(d.uptime)}${d.latency == null ? "" : `, réponse de Discord en ${d.latency} ms`}.`))),
+  fill(page, h("section", { class: "hero" }, h("p", { class: "over" }, "Tableau de bord"), h("h1", {}, S.me.server), h("p", { class: "lead" }, `Bonjour ${S.me.user.name}. Voici ce qui t'attend.`),
+      h("div", { class: "deck" }, card("candidatures", "Candidatures", d.apps, "à traiter"), card("moderation", "Signalements", d.reports, s(d.reports, "ouvert", "ouverts")), card("tickets", "Tickets", d.tickets, s(d.tickets, "ouvert", "ouverts"))),
+      h("p", { class: "live" }, `Bot en ligne depuis ${span(d.uptime)}${d.latency == null ? "" : ` · Discord répond en ${d.latency} ms`}`)),
     !S.me.secure && h("div", { class: "notice small" }, icon("alerte"), "Ce site fonctionne sans HTTPS : évite de t'y connecter depuis un Wi-Fi public."),
     d.raid && h("div", { class: "notice bad" }, icon("alerte"), "Le mode anti-raid est actif. Il se règle dans la page Réglages."),
-    title("La guilde", "membres", "Tous les membres"),
-    h("div", { class: "deck" }, card("guilde", "Guilde", "Ajoute, invite ou retire des membres.", d.guild_members, s(d.guild_members, "membre", "membres")), card("candidatures", "Candidatures", "Accepte ou refuse les demandes d'entrée.", d.apps, "à traiter"),
-      card("moderation", "Modération", "Signalements, sanctions et bannissements.", d.reports, s(d.reports, "signalement ouvert", "signalements ouverts")), card("tickets", "Tickets", "Réponds aux demandes des membres.", d.tickets, s(d.tickets, "ticket ouvert", "tickets ouverts"))),
-    title("En bref"),
     h("div", { class: "stats" }, stat(d.members, s(d.members, "membre sur Discord", "membres sur Discord"), "membres"), stat(d.guild_members, "dans la guilde", "guilde"), stat(d.voice, "en vocal"), stat(d.planned, s(d.planned, "message programmé", "messages programmés"), "programme")),
     title("Activité des 30 derniers jours"),
     h("div", { class: "grid2" }, h("div", { class: "panel" }, h("h2", {}, "Messages par jour"), bars(d.days, [{ key: "messages", label: "Messages", cls: "s1" }])),
       h("div", { class: "panel" }, h("h2", {}, "Arrivées et départs par jour"), bars(d.days, [{ key: "joins", label: "Arrivées", cls: "s1" }, { key: "leaves", label: "Départs", cls: "s2" }]))),
-    title("Les plus actifs", "membres"),
-    h("div", { class: "panel" }, d.top.length ? h("div", { class: "list" }, d.top.map((t, i) => h("div", { class: "item" }, h("span", { class: "muted num" }, i + 1), avatar(t.user), h("span", { class: "grow clip" }, t.user.name), h("span", { class: "small muted num" }, `niveau ${t.level}, ${t.messages.toLocaleString("fr-FR")} messages`)))) : empty("Pas encore de données.")));
+    h("div", { class: "grid3" }, h("section", { class: "panel" }, h("div", { class: "row between" }, h("h2", {}, "Les plus actifs"), h("a", { class: "more", href: "#membres" }, "Voir tout")), d.top.length ? h("div", { class: "list" }, d.top.map((t, i) => h("div", { class: "item" }, h("span", { class: "rank num" }, i + 1), avatar(t.user), h("span", { class: "grow" }, h("span", { class: "clip" }, t.user.name), h("small", { class: "small muted num" }, `niveau ${t.level}, ${t.messages.toLocaleString("fr-FR")} messages`))))) : empty("Pas encore de données.")), h("div", { class: "side", id: "side" })));
 };
 
 // ---------------------------------------------------------------- membres

@@ -12,7 +12,7 @@ ci-dessous, le bot fonctionne normalement, seul le site reste éteint.
    - Onglet OAuth2, partie Redirects : ajoute exactement
        http://TON-IP:TON-PORT/auth/callback
      avec l'adresse et le port du serveur Pterodactyl, puis enregistre.
-   - « Presence Intent » est déjà activé : la colonne de droite montre le staff
+   - « Presence Intent » est déjà activé : l'accueil montre le staff
      en ligne sur Discord. Rien à faire.
 
 

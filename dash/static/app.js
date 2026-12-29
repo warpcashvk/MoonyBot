@@ -141,7 +141,7 @@ function loginPage(step) {
   const app = document.getElementById("app"), m = /^#erreur=(\w+)/.exec(location.hash);
   const err = m && ERRORS[m[1]];
   if (m) history.replaceState(null, "", "/");
-  const box = h("div", { class: "panel" }, h("img", { class: "moon", src: "/lune.png", alt: "" }), pixelText("Moonasty", "word"));
+  const box = h("div", { class: "panel" }, medal("big"), h("p", { class: "over" }, "Moonasty"));
   if (step === "2fa") {
     const i = h("input", { class: "code", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 7, required: true, "aria-label": "Code à 6 chiffres" });
     const msg = h("p", { class: "bad", role: "alert" });
@@ -154,61 +154,73 @@ function loginPage(step) {
     add(box, [h("div", { class: "stack tight" }, h("h1", {}, "Tableau de bord"), h("p", { class: "muted" }, "Réservé au staff de Moonasty.")),
       err && h("p", { class: "notice bad", role: "alert" }, err), h("a", { class: "btn main-b", href: "/auth/login" }, "Se connecter avec Discord")]);
   }
-  fill(app, h("div", { class: "login" }, box));
+  topEl = null;
+  fill(app, h("div", { class: "login" }, modeBtn(), box));
 }
 
 // ---------------------------------------------------------------- navigation
 const NAV = [["accueil", "Accueil", 1], ["membres", "Membres", 1], ["guilde", "Guilde", 2], ["candidatures", "Candidatures", 2, "apps"],
   ["moderation", "Modération", 1, "reports"], ["tickets", "Tickets", 1, "tickets"], ["messages", "Messages", 2], ["programme", "Programmés", 2],
   ["warpcash", "Warp Cash", 4], ["reglages", "Réglages", 3], ["acces", "Accès et journal", 4]];
-const GROUPS = [["Général", "accueil", ["accueil"]], ["La guilde", "guilde", ["membres", "guilde", "candidatures"]], ["Modération", "moderation", ["moderation", "tickets"]],
-  ["Messages", "messages", ["messages", "programme"]], ["Gestion", "reglages", ["warpcash", "reglages", "acces"]]];
+const MORE = [["programme", "Les messages prévus"], ["warpcash", "Nos prix et nos stocks"], ["reglages", "Le comportement du bot"], ["acces", "Qui peut entrer, qui a fait quoi"]];
+const OVER = { membres: "La guilde", guilde: "La guilde", candidatures: "La guilde", moderation: "Modération", tickets: "Modération", messages: "Messages", programme: "Messages", warpcash: "Gestion", reglages: "Gestion", acces: "Gestion" };
 const allowed = k => { const n = NAV.find(x => x[0] === k); return n && S.me.level >= n[2] ? n : null; };
-const quit = async () => { await raw("POST", "/auth/logout", {}); S.me = null; S.meta = null; loginPage("login"); };
-let side, mainEl, asideEl, waveEl;
+const quit = async () => { await raw("POST", "/auth/logout", {}); S.me = null; S.meta = null; S.side = null; loginPage("login"); };
+const medal = cls => h("span", { class: "medal " + (cls || "") }, icon("lune"));
+const modeBtn = () => h("button", { type: "button", class: "ib mode", title: "Mode clair ou sombre", "aria-label": "Changer de mode, clair ou sombre", onclick: () => THEME.toggle() }, icon("lune", "i-lune"), icon("soleil", "i-soleil"));
+let topEl, mainEl, current = "accueil";
+/* Menu qui s'ouvre sous un bouton de la barre. */
+function drop(cls, label, props, ...kids) {
+  const b = h("button", { type: "button", "aria-expanded": "false", ...props }, label), box = h("div", { class: "drop " + cls }, b, h("div", { class: "pop" }, kids));
+  b.addEventListener("click", () => { const on = !box.classList.contains("open"); closeMenus(); box.classList.toggle("open", on); b.setAttribute("aria-expanded", String(on)); });
+  return box;
+}
+function closeMenus() { document.querySelectorAll(".drop.open").forEach(d => { d.classList.remove("open"); d.firstChild.setAttribute("aria-expanded", "false"); }); }
+function closeNav() { closeMenus(); if (topEl) { topEl.classList.remove("open"); topEl.querySelector(".burger").setAttribute("aria-expanded", "false"); } }
+document.addEventListener("click", e => { if (!e.target.closest(".drop")) closeMenus(); if (topEl && !topEl.contains(e.target)) closeNav(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeNav(); });
+function findMember() {
+  modal((box, close) => {
+    const q = h("input", { type: "search", placeholder: "Pseudo Discord ou pseudo en jeu", "aria-label": "Chercher un membre", required: true });
+    add(box, [h("h2", {}, "Chercher un membre"), h("form", { class: "stack", role: "search", onsubmit: e => { e.preventDefault(); S.find = q.value.trim(); close(); if (location.hash === "#membres") go(); else location.hash = "membres"; } }, q,
+      h("div", { class: "row" }, h("button", { class: "btn main-b" }, "Chercher"), btn("Annuler", close)))]);
+    setTimeout(() => q.focus());
+  });
+}
 function shell() {
-  const groups = GROUPS.map(([label, ico, keys]) => [label, ico, keys.filter(allowed)]).filter(g => g[2].length);
-  const link = k => { const n = allowed(k); return h("a", { href: "#" + k, "data-k": k }, icon(k), h("span", { class: "clip" }, n[1]), n[3] && h("span", { class: "count", "data-c": n[3], hidden: true })); };
-  const out = cls => h("button", { type: "button", class: cls, title: "Se déconnecter", "aria-label": "Se déconnecter", onclick: () => quit().catch(fail) }, icon("sortir"));
-  const rail = h("nav", { class: "rail", "aria-label": "Rubriques" }, h("a", { class: "logo", href: "#accueil", title: S.me.server }, h("img", { src: "/lune.png", alt: "Accueil" })),
-    groups.map(([label, ico, keys]) => { const k = keys.includes(ico) ? ico : keys[0]; return h("a", { href: "#" + k, title: label, "aria-label": label, "data-g": keys.join(" ") }, icon(k)); }));
-  waveEl = h("div", { class: "wave" });
-  side = h("aside", { class: "side", id: "menu" }, h("div", { class: "brand" }, h("b", {}, S.me.server), h("span", {}, S.me.bot.name)),
-    h("nav", { class: "nav", "aria-label": "Menu" }, groups.map(([label, , keys]) => h("div", {}, h("div", { class: "cap" }, label), keys.map(link)))),
-    h("div", { class: "me" }, waveEl, h("div", { class: "row nowrap" }, avatar(S.me.user), h("div", { class: "grow" }, h("div", { class: "clip" }, S.me.user.name), h("div", { class: "small muted" }, plain(S.me.grade))), out("ib"))));
-  const q = h("input", { type: "search", placeholder: "Chercher un membre", "aria-label": "Chercher un membre" });
-  const find = h("form", { class: "find", role: "search", onsubmit: e => { e.preventDefault(); S.find = q.value.trim(); q.value = ""; if (location.hash === "#membres") go(); else location.hash = "membres"; } }, icon("cherche"), q);
+  const count = n => n[3] && h("span", { class: "count", "data-c": n[3], hidden: true });
+  const more = MORE.filter(([k]) => allowed(k));
+  const nav = h("nav", { class: "nav", id: "menu", "aria-label": "Menu" },
+    NAV.filter(n => allowed(n[0]) && !MORE.some(([k]) => k === n[0])).map(n => h("a", { href: "#" + n[0], "data-k": n[0] }, icon(n[0]), h("span", {}, n[1]), count(n))),
+    more.length > 0 && drop("more-nav", ["Gestion", icon("chevron")], { class: "nav-b" }, more.map(([k, text]) => h("a", { href: "#" + k, "data-k": k }, h("span", { class: "tile" }, icon(k)), h("span", { class: "grow" }, h("b", {}, allowed(k)[1]), h("small", {}, text))))));
+  const account = drop("account", [avatar(S.me.user), h("span", { class: "clip" }, S.me.user.name)], { class: "who-b", "aria-label": "Mon compte" },
+    h("div", { class: "id" }, h("b", { class: "clip" }, S.me.user.name), h("span", { class: "small muted clip" }, "@" + S.me.user.tag), tag(S.me.grade, "ok")),
+    btn([icon("sortir"), "Se déconnecter"], quit));
+  const burger = h("button", { type: "button", class: "ib burger", "aria-controls": "menu", "aria-expanded": "false", "aria-label": "Menu", onclick: () => { const on = !topEl.classList.contains("open"); closeMenus(); topEl.classList.toggle("open", on); burger.setAttribute("aria-expanded", String(on)); } }, icon("menu"));
+  topEl = h("header", { class: "bar" }, h("a", { class: "brand", href: "#accueil", title: "Accueil" }, medal(), h("b", { class: "clip" }, S.me.server)), nav,
+    h("div", { class: "acts" }, h("button", { type: "button", class: "ib", title: "Chercher un membre", "aria-label": "Chercher un membre", onclick: findMember }, icon("cherche")),
+      h("button", { type: "button", class: "ib again", title: "Actualiser", "aria-label": "Actualiser", onclick: () => { sideAt = 0; go(); } }, icon("actualiser")), modeBtn(), account, burger));
+  topEl.addEventListener("click", e => { if (e.target.closest("a")) closeNav(); });
   mainEl = h("main", { class: "main" });
-  asideEl = h("aside", { class: "aside", "aria-label": "Résumé" });
-  fill(document.getElementById("app"), h("div", { class: "shell" },
-    h("div", { class: "topbar" }, h("button", { type: "button", class: "ib", "aria-controls": "menu", "aria-label": "Menu", onclick: () => side.classList.toggle("open") }, icon("menu")), h("b", {}, S.me.server)),
-    rail, side, h("div", { class: "mid" }, h("div", { class: "bar" }, find), mainEl), asideEl));
-  side.addEventListener("click", e => { if (e.target.closest("a")) side.classList.remove("open"); });
-  mainEl.addEventListener("click", () => side.classList.remove("open"));
-  asideAt = 0;
-  drawAside(null);
+  fill(document.getElementById("app"), topEl, mainEl);
+  sideAt = 0; S.side = null;
 }
-/* Colonne de droite. Chargée seulement quand on change de page : un rafraîchissement automatique empêcherait la déconnexion après 30 min. */
-let asideAt = 0;
-function drawAside(d) {
-  const quick = k => allowed(k) && h("a", { class: "ib", href: "#" + k, title: allowed(k)[1], "aria-label": allowed(k)[1] }, icon(k));
-  const todo = d ? [["apps", "Candidatures", "candidatures"], ["reports", "Signalements", "moderation"], ["tickets", "Tickets", "tickets"]].filter(x => allowed(x[2]) && d.counts[x[0]]) : [];
-  const sec = (title, kids, none) => h("section", {}, h("h2", { class: "cap" }, title), kids.length ? h("div", { class: "cards" }, kids) : h("p", { class: "small muted" }, d ? none : "Chargement…"));
-  fill(asideEl, h("div", { class: "quick" }, quick("tickets"), quick("messages"), quick("reglages"), h("button", { type: "button", class: "ib", title: "Actualiser", "aria-label": "Actualiser", onclick: () => { asideAt = 0; go(); } }, icon("actualiser"))),
-    h("div", { class: "ident" }, h("div", { class: "ring" }, avatar(S.me.user, "xl")), h("b", { class: "clip" }, S.me.user.name), h("span", { class: "small muted clip" }, "@" + S.me.user.tag), tag(S.me.grade, "lime")),
-    sec("À traiter", todo.map(([c, label, k]) => h("a", { class: "chip", href: "#" + k }, icon(k), h("span", { class: "grow clip" }, label), h("b", { class: "num" }, d.counts[c]))), "Rien en attente."),
-    sec(d && !d.presences ? "Staff sur le site" : "Staff en ligne", (d ? d.staff : []).map(s => h("button", { type: "button", class: "chip", onclick: () => openMember(s.user.id) }, h("span", { class: "who" }, avatar(s.user), h("i", { class: "st " + s.status })), h("span", { class: "grow" }, h("span", { class: "clip" }, s.user.name), h("small", {}, s.grade + (s.site && d.presences ? ", sur le site" : ""))))), "Personne."),
-    sec(S.me.level >= 3 ? "Activité récente" : "Mes dernières actions", (d ? d.recent : []).map(r => h("div", { class: "chip" }, avatar(r.user), h("span", { class: "grow" }, h("span", { class: "clip" }, r.user ? r.user.name : "Inconnu"), h("small", {}, `${plain(r.action)}, ${ago(r.at)}`)))), "Aucune action."));
+/* Compteurs, staff et activité. Chargés seulement quand on change de page : un rafraîchissement automatique empêcherait la déconnexion après 30 min. */
+let sideAt = 0;
+function drawSide() {
+  const el = document.getElementById("side"), d = S.side; if (!el) return;
+  const sec = (title, kids, none) => h("section", { class: "panel" }, h("h2", {}, title), kids.length ? h("div", { class: "list" }, kids) : empty(d ? none : "Chargement…"));
+  fill(el, sec(d && !d.presences ? "Staff sur le site" : "Staff en ligne", (d ? d.staff : []).map(s => h("button", { type: "button", class: "item", onclick: () => openMember(s.user.id) }, h("span", { class: "pres" }, avatar(s.user), h("i", { class: s.status })), h("span", { class: "grow" }, h("span", { class: "clip" }, s.user.name), h("small", { class: "small muted" }, plain(s.grade) + (s.site && d.presences ? ", sur le site" : ""))))), "Personne."),
+    sec(S.me.level >= 3 ? "Activité récente" : "Mes dernières actions", (d ? d.recent : []).map(r => h("div", { class: "item" }, avatar(r.user), h("span", { class: "grow" }, h("span", { class: "clip" }, r.user ? r.user.name : "Inconnu"), h("small", { class: "small muted" }, `${plain(r.action)}, ${ago(r.at)}`)))), "Aucune action."));
 }
-async function loadAside() {
-  if (Date.now() - asideAt < 4000) return;
-  asideAt = Date.now();
+async function loadSide() {
+  drawSide();
+  if (Date.now() - sideAt < 4000) return;
+  sideAt = Date.now();
   try {
     const d = await raw("GET", "/api/side");
     if (!S.me) return;
-    drawAside(d); setCounts(d.counts);
-    const top = Math.max(1, ...d.wave);
-    fill(waveEl, h("div", { class: "bars", role: "img", "aria-label": "Messages par jour sur 30 jours" }, d.wave.map(v => h("i", { css: { height: Math.max(8, v / top * 100) + "%" } }))));
+    S.side = d; drawSide(); setCounts(d.counts);
   } catch { /* la page elle-même affichera l'erreur */ }
 }
 function setCounts(o) { document.querySelectorAll("[data-c]").forEach(c => { const n = o[c.dataset.c] || 0; c.textContent = n; c.hidden = !n; }); }
@@ -216,18 +228,19 @@ let turn = 0;
 async function go() {
   if (!S.me) return;
   const key = location.hash.slice(1).split("/")[0] || "accueil", nav = allowed(key) || NAV[0], my = ++turn;
-  document.querySelectorAll(".nav a").forEach(a => { const on = a.dataset.k === nav[0]; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  document.querySelectorAll(".rail [data-g]").forEach(a => a.classList.toggle("on", a.dataset.g.split(" ").includes(nav[0])));
+  current = nav[0];
+  document.querySelectorAll(".nav a").forEach(a => { const on = a.dataset.k === current; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  document.querySelectorAll(".more-nav").forEach(d => d.classList.toggle("here", MORE.some(([k]) => k === current)));
   document.title = nav[1] + " · MoonyBot";
   const page = h("div", { class: "page" }, empty("Chargement…"));
   fill(mainEl, page);
   scrollTo(0, 0);
   try { await PAGES[nav[0]](page, () => my === turn); }
   catch (e) { if (my === turn && !(e && e.silent)) { fill(page, h("div", { class: "notice bad" }, e.message), btn("Réessayer", go)); if (!e.status) console.error(e); } }
-  if (my === turn) loadAside();
+  if (my === turn) loadSide();
 }
 const refresh = () => go();
-function head(title, text, ...right) { return h("div", { class: "head" }, h("div", {}, h("h1", {}, pixelText(title) || title), text && h("p", {}, plain(text))), right.length ? h("div", { class: "row" }, right) : null); }
+function head(title, text, ...right) { return h("div", { class: "head" }, h("div", {}, h("p", { class: "over" }, OVER[current]), h("h1", {}, title), text && h("p", {}, plain(text))), right.length ? h("div", { class: "row" }, right) : null); }
 async function meta(force) { if (!S.meta || force) S.meta = await get("/api/meta"); return S.meta; }
 
 async function boot() {
