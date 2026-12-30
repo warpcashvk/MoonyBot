@@ -258,6 +258,10 @@ MARKET_API = "https://api.vikingcraft.fr/api/v1"
 # propriétaires des shops Warp Cash, dans le .env : pseudos exacts séparés par des virgules
 MARKET_OWNERS = [p.strip() for p in os.getenv("MARKET_OWNERS", "").split(",") if p.strip()]
 MARKET_CHECK_MINUTES = 15
+# relevé de l'HDV pour la page « Meilleures ventes » du site (cogs/ventes.py)
+VENTES_TOKEN = os.getenv("VENTES_TOKEN", "").strip()
+VENTES_DEPOT = "warpcashvk/warpcashvk.github.io"
+VENTES_MINUTES = 10                              # l'API oublie une vente après 30 minutes
 MARKET_CHANNEL = "warp_cash"
 # Items dont plusieurs versions partagent le même matériau (enchantements, effets, têtes…) :
 # impossible de savoir si deux shops vendent la même chose, on ne les compare pas.

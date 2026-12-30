@@ -35,6 +35,7 @@ COGS = [
     "cogs.annuaire",
     "cogs.voice",
     "cogs.market",
+    "cogs.ventes",
     "cogs.dashboard",
 ]
 
