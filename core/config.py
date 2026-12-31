@@ -146,9 +146,6 @@ LAYOUT = [
     ]),
     ("communaute", "💬 COMMUNAUTÉ", [], "community", [
         ("general", "💬・discussion-générale", "text", [], "On parle de tout ici, dans la bonne humeur", "rw"),
-        ("presentations", "🙋・présentations", "text", [], "Présente-toi à la communauté", "rw"),
-        ("memes", "😂・memes", "text", [], "Memes, blagues et bêtises", "rw"),
-        ("gaming", "🎮・gaming", "text", [], "Les autres jeux auxquels tu joues", "rw"),
         ("commandes", "🤖・commandes-bots", "text", [], "Utilise les commandes des bots ici : /niveau, /classement…", "rw"),
     ]),
     ("guilde", "⚔️ LA GUILDE", ["⚔️ VIKINGCRAFT"], "guild", [
@@ -205,6 +202,7 @@ LAYOUT = [
 CHANNELS_REMOVED = [
     "📸・médias", "🎵・musique", "💡・suggestions", "🏆・concours", "📊・sondages",
     "⚔️・guerre", "⚔️・vocal-guerre", "🎵・vocal-musique", "📋・logs-staff",
+    "🎮・gaming", "😂・memes",
 ]
 CATEGORIES = {k: name for k, name, *_ in LAYOUT}
 CATEGORIES.update({"tickets": "🎟️ TICKETS", "stats": "📊 STATISTIQUES"})

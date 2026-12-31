@@ -153,18 +153,6 @@ def intro(key, m, r):
         return None, [card("💬 Discussion générale",
                            "Le salon principal de la communauté. Parle de tout, dans la bonne humeur 😄\n"
                            f"Pour une question précise, utilise plutôt {m('aide')}.", C.COLOR)]
-    if key == "presentations":
-        e = card("🙋 Présente-toi !", "Dis-nous qui tu es ! Tu peux reprendre ce modèle :", C.LANTERN)
-        e.add_field(name="📋 Modèle", inline=False, value="```\nPseudo :\nÂge (facultatif) :\n"
-                                                         "Jeux préférés :\nComment tu nous as connus :\n"
-                                                         "Un mot sur toi :\n```")
-        return None, [e]
-    if key == "memes":
-        return None, [card("😂 Memes", "Memes, blagues et images drôles. Garde ça respectueux et sans NSFW.",
-                           C.MOON_GOLD)]
-    if key == "gaming":
-        return None, [card("🎮 Gaming", "Parle des autres jeux auxquels tu joues, trouve des coéquipiers et "
-                                       "partage tes meilleurs moments.", C.LAVENDER)]
     if key == "commandes":
         e = card("🤖 Commandes des bots", "Utilise les commandes ici pour ne pas encombrer les autres salons.",
                  C.COLOR_INFO)
