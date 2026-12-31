@@ -84,7 +84,7 @@ def intro(key, m, r):
                  "**Moonasty** est une guilde soudée qui accueille aussi une communauté ouverte à tous. "
                  "On aime jouer ensemble, s'entraider et organiser des événements.\n" + LINE, C.GLACIER)
         e.add_field(name="🗺️ Les espaces du serveur", inline=False, value=ansi(
-            ("blanc", "📜 ACCUEIL       › tout le monde"),
+            ("blanc", "📜 ACCUEIL       › visiteurs et membres"),
             ("bleu", "💬 COMMUNAUTÉ    › visiteurs et membres"),
             ("bleu", "🎉 ÉVÉNEMENTS    › visiteurs et membres"),
             ("bleu", "🎫 SUPPORT       › visiteurs et membres"),
@@ -114,8 +114,6 @@ def intro(key, m, r):
     if key == "faq":
         e = card("❓ Questions fréquentes", None, C.MOON_GOLD)
         qa = [
-            ("Je ne vois presque aucun salon, c'est normal ?",
-             f"Oui ! Accepte d'abord le règlement dans {m('reglement')} pour débloquer la communauté."),
             ("Comment rejoindre la guilde ?",
              f"Clique sur **Postuler** dans {m('candidature')}. Le staff te répond en message privé."),
             ("Je ne suis pas dans la guilde, je peux rester ?",
@@ -127,6 +125,8 @@ def intro(key, m, r):
              f"Ouvre un ticket dans {m('ticket_panel')} : c'est privé et plus rapide qu'un message privé."),
             ("Comment monter de niveau ?",
              "Discute et passe du temps en vocal avec d'autres membres. Tape `/niveau` pour voir ta progression."),
+            ("Je veux être mentionné quand je passe un niveau",
+             "C'est désactivé au départ. Tape `/option` pour l'activer ou le couper quand tu veux."),
         ]
         for q, a in qa:
             e.add_field(name=f"🔹 {q}", value=a, inline=False)
@@ -168,7 +168,7 @@ def intro(key, m, r):
     if key == "commandes":
         e = card("🤖 Commandes des bots", "Utilise les commandes ici pour ne pas encombrer les autres salons.",
                  C.COLOR_INFO)
-        e.add_field(name="📈 Niveaux", value="`/niveau` · `/classement`", inline=True)
+        e.add_field(name="📈 Niveaux", value="`/niveau` · `/classement` · `/option`", inline=True)
         e.add_field(name="📇 Profils", value="`/profil` · `/membre` · `/annuaire`", inline=True)
         e.add_field(name="ℹ️ Infos", value="`/infos-serveur` · `/infos-membre` · `/avatar`", inline=True)
         e.add_field(name="🚨 Signaler", value="`/signaler` ou clic droit → Applications", inline=True)

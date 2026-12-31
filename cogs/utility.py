@@ -72,6 +72,7 @@ class Utility(commands.Cog):
                  config.COLOR)
         e.add_field(name="🌙 Pour tout le monde", inline=False, value=(
             "`/niveau` `/classement` · ton niveau et le classement\n"
+            "`/option` · être mentionné ou non à chaque niveau\n"
             "`/profil` `/membre` `/annuaire` · l'annuaire de la guilde\n"
             "`/signaler` · prévenir le staff d'un problème\n"
             "`/infos-serveur` `/infos-membre` `/avatar` `/ping`\n"

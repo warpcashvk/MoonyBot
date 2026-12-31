@@ -16,6 +16,28 @@ def progress_bar(value: int, total: int, size: int = 14) -> str:
     return "█" * filled + "░" * (size - filled)
 
 
+def ping_key(user_id: int) -> str:
+    return f"option:mention_niveau:{user_id}"
+
+
+class OptionView(discord.ui.View):
+    """Réglages personnels de /option (message visible seulement par la personne)."""
+
+    def __init__(self, cog, on: bool):
+        super().__init__(timeout=600)
+        self.cog, self.on = cog, on
+        self.toggle.label = "Ne plus me mentionner" if on else "Me mentionner"
+        self.toggle.emoji = "🔕" if on else "🔔"
+        self.toggle.style = discord.ButtonStyle.secondary if on else discord.ButtonStyle.success
+
+    @discord.ui.button(label="Me mentionner")
+    async def toggle(self, interaction: discord.Interaction, _b):
+        on = not self.on
+        await self.cog.bot.db.set_setting(ping_key(interaction.user.id), int(on))
+        await interaction.response.edit_message(embed=self.cog.option_card(interaction.guild, on),
+                                                view=OptionView(self.cog, on))
+
+
 class Levels(commands.Cog):
     xp_group = app_commands.Group(name="xp", description="Gérer l'expérience",
                                   default_permissions=discord.Permissions(administrator=True))
@@ -65,8 +87,27 @@ class Levels(commands.Cog):
             nxt = next(((lv, n) for lv, n, _ in config.LEVEL_ROLES if lv > level), None)
             if nxt:
                 e.set_footer(text=f"Prochain rang : {nxt[1]} au niveau {nxt[0]} • Moonasty")
-            await ch.send(content=member.mention, embed=e,
-                          allowed_mentions=discord.AllowedMentions(users=[member]))
+            # Pas de mention, sauf pour ceux qui l'ont demandée avec /option.
+            if await self.wants_ping(member.id):
+                await ch.send(content=member.mention, embed=e,
+                              allowed_mentions=discord.AllowedMentions(users=[member]))
+            else:
+                await ch.send(embed=e, silent=True)
+
+    async def wants_ping(self, user_id: int) -> bool:
+        return await self.bot.db.get_setting(ping_key(user_id)) == "1"
+
+    @staticmethod
+    def option_card(guild: discord.Guild, on: bool) -> discord.Embed:
+        e = card("⚙️ Tes options", None, config.COLOR)
+        e.add_field(name="📈 Montées de niveau", inline=False,
+                    value="🔔 **Activé** : tu es mentionné quand tu passes un niveau." if on else
+                          "🔕 **Désactivé** : tu montes de niveau sans être mentionné.")
+        roles = channel(guild, "roles")
+        if roles:
+            e.add_field(name="📢 Annonces, giveaways et événements", inline=False,
+                        value=f"Ces notifications se choisissent dans {roles.mention}.")
+        return e
 
     async def sync_level_role(self, member: discord.Member, level: int):
         """Donne le rôle de palier le plus haut atteint et retire les autres."""
@@ -128,6 +169,12 @@ class Levels(commands.Cog):
         if nxt:
             e.set_footer(text=f"Prochain rang : {nxt[1]} au niveau {nxt[0]}")
         await interaction.response.send_message(embed=e)
+
+    @app_commands.command(name="option", description="Choisir si tu veux être mentionné à chaque niveau")
+    async def option(self, interaction: discord.Interaction):
+        on = await self.wants_ping(interaction.user.id)
+        await interaction.response.send_message(embed=self.option_card(interaction.guild, on),
+                                                view=OptionView(self, on), ephemeral=True)
 
     @app_commands.command(name="classement", description="Top 10 des membres les plus actifs")
     async def leaderboard(self, interaction: discord.Interaction):

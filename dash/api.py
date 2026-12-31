@@ -434,6 +434,7 @@ async def guild_add(me: Me, request, data):
         raise ApiError(400, "Un bot ne peut pas rejoindre la guilde.")
     if role(me.guild, "membre") in m.roles:
         raise ApiError(409, "Cette personne fait déjà partie de la guilde.")
+    waits = role(me.guild, "nouveau") not in m.roles     # Visiteur d'abord : entre après avoir accepté le règlement
     app = await me.db.fetchone("SELECT id FROM applications WHERE user_id=? AND status='en attente'", m.id)
     if app:
         ok, msg = await cog(me, "Onboarding").decide(me.guild, me.member, app["id"], True, None)
@@ -441,15 +442,18 @@ async def guild_add(me: Me, request, data):
             raise ApiError(409, msg)
         sent = True
     else:
-        sent = await cog(me, "Onboarding").welcome(m, f"Ajouté à la guilde par {me.member}")
+        sent = await cog(me, "Onboarding").admit(m, f"Ajouté à la guilde par {me.member}")
     pseudo = text(data, "pseudo", 32)
     if pseudo:
         await me.db.execute("INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO "
                             "UPDATE SET pseudo=excluded.pseudo, updated_at=excluded.updated_at", m.id, pseudo, now())
     if not app:
-        await send_log(me.guild, "arrivees", log_card("⚔️ Ajouté à la guilde", config.COLOR_OK, m,
+        await send_log(me.guild, "arrivees", log_card("⚔️ Ajouté à la guilde" + (
+            " · doit accepter le règlement" if waits else ""), config.COLOR_OK, m,
                                                       f"{m.mention} ajouté par {me.member.mention} (tableau de bord)"))
     await me.log("ajout dans la guilde", str(m))
+    if waits:
+        return {"message": f"{m.display_name} entrera dans la guilde dès que le règlement sera accepté."}
     return {"message": f"{m.display_name} fait partie de la guilde." +
             ("" if sent else " Son message privé de bienvenue n'a pas pu être envoyé (MP fermés).")}
 

@@ -122,7 +122,7 @@ LEVEL_ROLES = [
 
 # ---------------------------------------------------------------- structure
 # Accès d'une catégorie :
-#   public    : tout le monde (même sans avoir accepté le règlement)
+#   accueil   : comme community, avec en plus les alliés
 #   community : visiteurs + membres de la guilde + staff
 #   guild     : membres de la guilde + staff
 #   staff     : Support, Modérateurs, Administrateurs
@@ -131,18 +131,18 @@ LEVEL_ROLES = [
 #   rw     : écriture libre        ro      : lecture seule (le staff peut écrire)
 #   log    : lecture seule, même pour le staff (le bot écrit)
 #   founders : Fondateurs uniquement           staff_high : sans le rôle Support
-#   candidature : visible par tous, sans écriture
+#   reglement : lecture seule, visible par tous, même sans avoir accepté le règlement (le seul dans ce cas)
 #   alliance : comme la catégorie, avec en plus le rôle Allié
 # (clé, nom, type, anciens noms, sujet, mode)
 LAYOUT = [
-    ("accueil", "📜 ACCUEIL", [], "public", [
+    ("accueil", "📜 ACCUEIL", [], "accueil", [
         ("bienvenue", "👋・bienvenue", "text", [], "Commence ici : les 3 étapes pour rejoindre Moonasty", "ro"),
-        ("reglement", "📜・règlement", "text", [], "Les règles du serveur. Accepte-les pour accéder à la communauté", "ro"),
+        ("reglement", "📜・règlement", "text", [], "Les règles du serveur. Accepte-les pour accéder à la communauté", "reglement"),
         ("annonces", "📢・annonces", "text", [], "Les annonces officielles du serveur", "ro"),
         ("informations", "📋・informations", "text", [], "Qui sommes-nous, comment fonctionne le serveur", "ro"),
         ("roles", "🎭・rôles", "text", [], "Choisis tes rôles en un clic", "ro"),
         ("faq", "❓・faq", "text", [], "Les réponses aux questions qu'on nous pose souvent", "ro"),
-        ("candidature", "📝・candidature", "text", [], "Rejoindre la guilde Moonasty : clique sur Postuler", "candidature"),
+        ("candidature", "📝・candidature", "text", [], "Rejoindre la guilde Moonasty : clique sur Postuler", "ro"),
     ]),
     ("communaute", "💬 COMMUNAUTÉ", [], "community", [
         ("general", "💬・discussion-générale", "text", [], "On parle de tout ici, dans la bonne humeur", "rw"),

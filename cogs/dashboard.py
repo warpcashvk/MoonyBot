@@ -127,7 +127,7 @@ class Dashboard(commands.Cog):
                 return await self.doubt(member, f"L'invitation était réservée à `{row['discord_name']}`, "
                                                 f"mais c'est `{member.name}` qui l'a utilisée.")
             try:
-                await self.bot.get_cog("Onboarding").welcome(member, "Invitation personnelle de la guilde")
+                sent = await self.bot.get_cog("Onboarding").admit(member, "Invitation personnelle de la guilde")
             except discord.HTTPException as exc:
                 return await self.doubt(member, f"Impossible de donner le rôle : {exc}")
             if row["pseudo"]:
@@ -135,7 +135,8 @@ class Dashboard(commands.Cog):
                     "INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
                     "pseudo=excluded.pseudo, updated_at=excluded.updated_at", member.id, row["pseudo"], now())
             await send_log(member.guild, "arrivees", log_card(
-                "⚔️ Arrivé par invitation personnelle · devient 👤 Membre", config.COLOR_OK, member,
+                "⚔️ Arrivé par invitation personnelle · " + (
+                    "devient 👤 Membre" if sent is not None else "doit accepter le règlement"), config.COLOR_OK, member,
                 f"{member.mention} · invité par <@{row['created_by']}>"
                 + (f" · pseudo en jeu **{row['pseudo']}**" if row["pseudo"] else "")))
 

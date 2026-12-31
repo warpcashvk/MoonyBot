@@ -168,14 +168,17 @@ class Structure(commands.Cog):
             access = "staff_high"
         elif mode == "alliance":
             access = "alliance"
-        viewers = {"public": [], "community": community, "guild": guild_roles, "staff": staff,
+        elif mode == "reglement":
+            access = "public"
+        viewers = {"public": [], "accueil": community + [R("allie")], "community": community,
+                   "guild": guild_roles, "staff": staff,
                    "alliance": guild_roles + [R("allie")],
                    "staff_high": staff_high, "founders": [R("fondateur")]}[access]
         ow = {guild.default_role: discord.PermissionOverwrite(view_channel=(access == "public"))}
         for r in viewers:
             if r:
                 ow[r] = discord.PermissionOverwrite(view_channel=True, **({"connect": True} if voice else {}))
-        if mode in ("ro", "candidature") and not voice:
+        if mode in ("ro", "reglement") and not voice:
             ow[guild.default_role].send_messages = False
             for r in writers:
                 if r:
@@ -219,10 +222,16 @@ class Structure(commands.Cog):
                 log.info("Salon supprimé : %s", name)
 
         stats = category(guild, "stats")
+        # compteurs visibles seulement après avoir accepté le règlement
+        stats_ow = self.overwrites(guild, "accueil", "rw", False)
+        for target, ow in stats_ow.items():
+            if target != guild.me:
+                ow.connect = False
         if stats is None:
-            stats = await guild.create_category(config.CATEGORIES["stats"], overwrites={
-                guild.default_role: discord.PermissionOverwrite(view_channel=True, connect=False),
-                guild.me: discord.PermissionOverwrite(view_channel=True, connect=True, manage_channels=True)})
+            stats = await guild.create_category(config.CATEGORIES["stats"], overwrites=stats_ow)
+        for ch in [stats, *stats.voice_channels]:
+            if ch.overwrites != stats_ow:
+                await ch.edit(overwrites=stats_ow, reason="MoonyBot : mise à jour")
         if stats.position != 0:
             await stats.edit(position=0)
 

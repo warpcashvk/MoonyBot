@@ -23,6 +23,19 @@ class VerifyView(discord.ui.View):
         await self.cog.verify(interaction)
 
 
+def links(*items) -> discord.ui.View:
+    """Boutons qui ouvrent un salon : (libellé, emoji, salon)."""
+    v = discord.ui.View(timeout=None)
+    for label, emoji, ch in items:
+        if ch:
+            v.add_item(discord.ui.Button(label=label, emoji=emoji, url=ch.jump_url))
+    return v
+
+
+def wait_key(user_id: int) -> str:
+    return f"guilde_en_attente:{user_id}"
+
+
 class ApplyView(discord.ui.View):
     def __init__(self, cog):
         super().__init__(timeout=None)
@@ -93,7 +106,8 @@ class Onboarding(commands.Cog):
         e = card("✅ Accepter le règlement",
                  "J'ai lu le règlement et je m'engage à le respecter.\n\n"
                  "En cliquant, tu deviens **🌍 Visiteur** et tu débloques :\n"
-                 "> 💬 la communauté · 🎙️ les vocaux · 🎉 les événements · 🎫 le support",
+                 "> 💬 la communauté · 🎙️ les vocaux · 🎉 les événements · 🎫 le support\n\n"
+                 "Tant que tu n'as pas accepté, les autres salons restent cachés.",
                  config.COLOR_OK)
         await post_block(self.bot, "panel:verify", channel(guild, "reglement"), [e], VerifyView(self))
         e = card("👇 Prêt ? Clique sur « Postuler »",
@@ -131,6 +145,39 @@ class Onboarding(commands.Cog):
                      config.COLOR_WARN if suspect else config.GLACIER, member,
                      f"{member.mention}\nCompte créé {discord.utils.format_dt(member.created_at, 'R')}")
         await send_log(guild, "arrivees", e)
+        # Invité ou ajouté à la guilde avant d'avoir accepté le règlement : il y entre maintenant.
+        if await self.bot.db.change("DELETE FROM settings WHERE key=?", wait_key(member.id)):
+            await self.welcome(member, "Règlement accepté, entrée dans la guilde en attente")
+            await send_log(guild, "arrivees", log_card("⚔️ Règlement accepté · devient 👤 Membre", config.COLOR_OK,
+                                                       member, f"{member.mention} était attendu dans la guilde"))
+        else:
+            await self.dm_accepted(member)
+
+    async def dm_arrival(self, member: discord.Member):
+        rules = channel(member.guild, "reglement")
+        e = card(f"🌙 Bienvenue sur {member.guild.name} !",
+                 "❌ **Tu n'as pas encore accepté le règlement.** Pour l'instant, les autres salons sont cachés.\n"
+                 + LINE, config.COLOR)
+        e.add_field(name="📜 1 · Accepte le règlement", inline=False,
+                    value=f"Va dans {rules.mention if rules else 'le salon du règlement'} et clique sur "
+                          "**J'accepte le règlement**. Tu deviens **🌍 Visiteur**.")
+        e.add_field(name="🎭 2 · Choisis tes rôles", inline=False,
+                    value="Le salon des rôles s'ouvre juste après.")
+        e.add_field(name="⚔️ 3 · Tu es dans la guilde, ou tu veux y entrer ?", inline=False,
+                    value="Envoie ta candidature pour devenir **👤 Membre**.")
+        await safe_dm(member, embed=e, view=links(("Lire le règlement", "📜", rules)))
+
+    async def dm_accepted(self, member: discord.Member):
+        roles, apply = channel(member.guild, "roles"), channel(member.guild, "candidature")
+        e = card("✅ Règlement accepté !", "Tu es maintenant **🌍 Visiteur** : les salons de la communauté sont "
+                                          "ouverts.\n" + LINE, config.COLOR_OK)
+        if roles:
+            e.add_field(name="🎭 Va chercher tes rôles", value=f"Choisis-les en un clic dans {roles.mention}.",
+                        inline=False)
+        if apply:
+            e.add_field(name="⚔️ Tu es dans la guilde, ou tu veux y entrer ?", inline=False,
+                        value=f"Clique sur **Postuler** dans {apply.mention} pour devenir **👤 Membre**.")
+        await safe_dm(member, embed=e, view=links(("Mes rôles", "🎭", roles), ("Candidature", "📝", apply)))
 
     # -------------------------------------------------------------- candidature
     async def open_application(self, interaction: discord.Interaction):
@@ -201,6 +248,14 @@ class Onboarding(commands.Cog):
         ok, msg = await self.decide(interaction.guild, interaction.user, app_id, accepted, reason)
         await interaction.followup.send(msg, ephemeral=True)
 
+    async def admit(self, member: discord.Member, why: str, intro: str = "") -> bool | None:
+        """Comme welcome, mais il faut être Visiteur avant de devenir Membre. Sans règlement accepté, l'entrée est
+        mise en attente (renvoie None) et se fait dès que la personne l'accepte."""
+        if role(member.guild, "nouveau") not in member.roles:
+            await self.bot.db.set_setting(wait_key(member.id), why)
+            return None
+        return await self.welcome(member, why, intro)
+
     async def welcome(self, member: discord.Member, why: str, intro: str = "") -> bool:
         """Fait entrer quelqu'un dans la guilde : rôle, message privé, annonce. Renvoie False si le MP a échoué."""
         guild = member.guild
@@ -241,7 +296,10 @@ class Onboarding(commands.Cog):
             note = "\n⚠️ Le candidat a quitté le serveur."
         elif accepted:
             try:
-                if not await self.welcome(member, f"Candidature acceptée par {reviewer}", "Candidature **acceptée** ! "):
+                sent = await self.admit(member, f"Candidature acceptée par {reviewer}", "Candidature **acceptée** ! ")
+                if sent is None:
+                    note = "\n⏳ Il deviendra 👤 Membre dès qu'il aura accepté le règlement."
+                elif not sent:
                     note = "\n⚠️ Impossible d'envoyer un message privé au candidat."
             except discord.HTTPException as exc:
                 await self.bot.db.execute("UPDATE applications SET status='en attente', reviewer_id=NULL WHERE id=?",
@@ -282,6 +340,9 @@ class Onboarding(commands.Cog):
             if bots:
                 await member.add_roles(bots, reason="Bot ajouté")
             return
+        # Pas de messages privés en série pendant un raid : Discord pourrait bloquer le bot.
+        if await self.bot.db.get_setting("raid_mode") != "1":
+            await self.dm_arrival(member)
         ch = channel(member.guild, "bienvenue")
         if ch:
             e = card(f"🌙 Bienvenue {member.display_name} !",
@@ -295,6 +356,7 @@ class Onboarding(commands.Cog):
     async def on_member_remove(self, member: discord.Member):
         if member.guild.id == config.GUILD_ID:
             await self.bot.db.bump_stat(today(), "leaves")
+            await self.bot.db.execute("DELETE FROM settings WHERE key=?", wait_key(member.id))
 
 
 async def setup(bot):
