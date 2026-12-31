@@ -11,9 +11,10 @@ from core.utils import channel, embed, now, today
 from core.visuals import ansi, card
 
 
-def progress_bar(value: int, total: int, size: int = 14) -> str:
+def progress_bar(value: int, total: int, size: int = 10) -> str:
+    """Barre en emojis : les caractères █ et ░ n'ont pas la même hauteur dans les blocs de code de Discord."""
     filled = int(size * value / total) if total else 0
-    return "█" * filled + "░" * (size - filled)
+    return "🟦" * filled + "⬛" * (size - filled)
 
 
 def ping_key(user_id: int) -> str:
@@ -164,7 +165,7 @@ class Levels(commands.Cog):
         e.add_field(name="🏆 Classement", value=f"#{rank_row['r']}")
         e.add_field(name="💬 Messages", value=str(msgs))
         e.add_field(name=f"Progression : {xp} / {need} XP", inline=False,
-                    value=ansi(("cyan", f"{progress_bar(xp, need)}  {int(100 * xp / need) if need else 0} %")))
+                    value=f"{progress_bar(xp, need)} **{int(100 * xp / need) if need else 0} %**")
         nxt = next(((l, n) for l, n, _ in config.LEVEL_ROLES if l > lvl), None)
         if nxt:
             e.set_footer(text=f"Prochain rang : {nxt[1]} au niveau {nxt[0]}")
