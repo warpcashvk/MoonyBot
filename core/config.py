@@ -177,7 +177,6 @@ LAYOUT = [
         ("create_voice", "➕・créer-un-vocal", "voice", [], None, "rw"),
     ]),
     ("staff", "🛡️ STAFF", [], "staff", [
-        ("discussion_staff", "💬・discussion-staff", "text", [], "Discussion entre membres du staff", "rw"),
         ("rapports", "🛡️・rapports-modération", "text", ["⚖️・logs-sanctions"],
          "Suppressions automatiques, mutes, sanctions, alertes et actions du staff", "log"),
         ("arrivees", "👥・arrivées-départs", "text", ["👥・logs-membres"],
@@ -189,8 +188,6 @@ LAYOUT = [
         ("candidatures_staff", "📥・candidatures", "text", [], "Candidatures à valider (Modérateurs et plus)", "staff_high"),
         ("signalements", "🚨・signalements", "text", [], "Signalements envoyés par les membres", "rw"),
         ("statistiques", "📊・statistiques", "text", [], "Rapport d'activité chaque jour à minuit", "log"),
-        ("notes", "📝・notes-membres", "text", [], "Notes du staff sur les membres (/note)", "staff_high"),
-        ("reunions", "🔒・réunions-staff", "text", [], "Comptes rendus des réunions", "staff_high"),
     ]),
     ("fondateurs", "🔒 FONDATEURS", [], "founders", [
         ("fondateurs", "🔒・fondateurs", "text", [], "Réservé aux fondateurs", "rw"),
@@ -203,6 +200,7 @@ CHANNELS_REMOVED = [
     "📸・médias", "🎵・musique", "💡・suggestions", "🏆・concours", "📊・sondages",
     "⚔️・guerre", "⚔️・vocal-guerre", "🎵・vocal-musique", "📋・logs-staff",
     "🎮・gaming", "😂・memes",
+    "💬・discussion-staff", "📝・notes-membres", "🔒・réunions-staff",
 ]
 CATEGORIES = {k: name for k, name, *_ in LAYOUT}
 CATEGORIES.update({"tickets": "🎟️ TICKETS", "stats": "📊 STATISTIQUES"})

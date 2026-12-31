@@ -239,18 +239,6 @@ def intro(key, m, r):
         return None, [e]
 
     # ------------------------------------------------------------ STAFF
-    if key == "discussion_staff":
-        e = card("🛡️ Bienvenue dans l'espace staff", "Les commandes utiles, selon ton rang :\n" + LINE, C.STEEL)
-        e.add_field(name="🎫 Support", inline=False, value="`/warn` `/warnings` `/timeout` `/untimeout` "
-                                                          "`/note` `/notes` `/slowmode` `/poll`")
-        e.add_field(name="🔨 Modérateur", inline=False, value="`/kick` `/ban` `/tempban` `/unban` "
-                                                             "`/purge` `/lock` `/unlock` "
-                                                             "`/giveaway` `/announce` `/unwarn`")
-        e.add_field(name="⚙️ Administrateur", inline=False, value="`/clear-warnings` `/xp` `/antiraid` "
-                                                                 "`/backup` `/stats`")
-        e.add_field(name="🎫 Dans un ticket", inline=False, value="`/ticket add` `/ticket remove` "
-                                                                 "`/ticket close`")
-        return "staff", [e]
     if key == "rapports":
         e = card("🛡️ Rapports de modération",
                  "Tout ce qui concerne la **sécurité** du serveur arrive ici. Le bot écrit, le staff lit.\n" + LINE,
@@ -291,11 +279,6 @@ def intro(key, m, r):
     if key == "statistiques":
         return None, [card("📊 Statistiques", "Un rapport d'activité est publié ici chaque jour à minuit. "
                                               "Tape `/stats` pour le voir à tout moment.", C.COLOR_INFO)]
-    if key == "notes":
-        return None, [card("📝 Notes sur les membres", "Notes internes ajoutées avec `/note`. "
-                                                      "Consulte-les avec `/notes`.", C.COLOR_GREY)]
-    if key == "reunions":
-        return None, [card("🔒 Réunions du staff", "Ordres du jour et comptes rendus des réunions.", C.COLOR_GREY)]
 
     # ------------------------------------------------------------ FONDATEURS
     if key == "fondateurs":

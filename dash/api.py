@@ -10,8 +10,7 @@ from aiohttp import web
 
 from core import config
 from core.sanctions import add_warn, log_sanction, notify
-from core.utils import (can_sanction, channel, embed, fmt_duration, now, parse_duration, role, send_log, today,
-                        user_line)
+from core.utils import (can_sanction, channel, fmt_duration, now, parse_duration, role, send_log, today)
 from core.visuals import card, log_card
 
 from . import messages, settings
@@ -22,7 +21,7 @@ PARIS = ZoneInfo(config.TIMEZONE)
 LEVEL_NAMES = {1: "Support", 2: "Modérateur", 3: "Administrateur", 4: "Fondateur", 5: "Propriétaire"}
 # salons de journal : on n'y publie et on n'y modifie rien depuis le site
 LOG_CHANNELS = {config.CHANNELS[k] for k in ("rapports", "arrivees", "historique", "archives_tickets", "statistiques",
-                                             "candidatures_staff", "signalements", "notes")}
+                                             "candidatures_staff", "signalements")}
 ARCHIVE_DIR = config.ARCHIVE_DIR
 ARCHIVE_CSP = "sandbox; default-src 'none'; img-src https:; style-src 'unsafe-inline'; frame-ancestors 'self'"
 WARN_SPOOF = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -269,9 +268,8 @@ async def add_note(me: Me, request, data):
     uid = snowflake(request.match_info["id"])
     txt = text(data, "text", 1000, "Écris la note.")
     user = me.guild.get_member(uid) or await me.bot.fetch_user(uid)
-    nid = await me.db.execute("INSERT INTO notes(user_id, mod_id, text, created_at) VALUES(?,?,?,?)",
-                              uid, me.member.id, txt, now())
-    await send_log(me.guild, "notes", embed(f"📝 Note #{nid}", f"{user_line(user)}\n{txt}\nPar {me.member.mention}"))
+    await me.db.execute("INSERT INTO notes(user_id, mod_id, text, created_at) VALUES(?,?,?,?)",
+                        uid, me.member.id, txt, now())
     await me.log("note ajoutée", f"{user} : {txt}")
 
 

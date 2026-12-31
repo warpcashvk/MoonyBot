@@ -276,8 +276,6 @@ class Moderation(commands.Cog):
         nid = await self.bot.db.execute("INSERT INTO notes(user_id, mod_id, text, created_at) VALUES(?,?,?,?)",
                                         membre.id, interaction.user.id, texte, now())
         await interaction.response.send_message(f"📝 Note #{nid} ajoutée.", ephemeral=True)
-        await send_log(interaction.guild, "notes", embed(f"📝 Note #{nid}", f"{user_line(membre)}\n{texte}\n"
-                                                                            f"Par {interaction.user.mention}"))
 
     @app_commands.command(name="notes", description="Voir les notes du staff sur un membre")
     @staff("support")
