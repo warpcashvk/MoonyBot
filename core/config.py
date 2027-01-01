@@ -172,8 +172,6 @@ LAYOUT = [
     ]),
     ("vocal", "🎙️ VOCAL", [], "community", [
         ("vocal_general", "🔊・vocal-général", "voice", [], None, "rw"),
-        ("vocal_gaming", "🎮・vocal-gaming", "voice", [], None, "rw"),
-        ("detente", "☕・détente", "voice", [], None, "rw"),
         ("afk", "💤・afk", "voice", [], None, "rw"),
         ("create_voice", "➕・créer-un-vocal", "voice", [], None, "rw"),
     ]),
@@ -201,7 +199,7 @@ CHANNELS_REMOVED = [
     "🎮・gaming", "😂・memes",
     "💬・discussion-staff", "📝・notes-membres", "🔒・réunions-staff",
     "🧠・stratégie", "📚・astuces", "⛏️・ressources", "💰・commerce", "❓・aide", "📩・contact-staff",
-    "👥・arrivées-départs",
+    "👥・arrivées-départs", "🎮・vocal-gaming", "☕・détente",
 ]
 # salons cachés la plupart du temps : /events show et /events hide (Fondateurs)
 CHANNELS_TOGGLE = ["evenements", "giveaways"]
