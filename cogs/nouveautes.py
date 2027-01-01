@@ -1,5 +1,5 @@
-"""Rapport des mises à jour dans 🔒・fondateurs : au démarrage, le bot y résume les commits installés depuis la
-dernière fois. Le texte vient du message de chaque commit : titre, puis détails."""
+"""Rapport des mises à jour dans 🔒・fondateurs : au démarrage, un seul message y résume les commits installés
+depuis la dernière fois. Le texte vient du message de chaque commit : titre, puis détails."""
 import asyncio
 import logging
 import os
@@ -46,14 +46,22 @@ class Nouveautes(commands.Cog):
                 return
             vu = await self.bot.db.get_setting("maj_commit")
             rang = next((i for i, c in enumerate(tous) if c["sha"] == vu), 5 if vu is None else len(tous))
-            for c in reversed(tous[:rang][:10]):
+            if not rang:
+                return
+            blocs, longueur = [], 0
+            for c in tous[:rang]:                   # du plus récent au plus ancien, dans un seul message
                 titre, _, suite = c["commit"]["message"].partition("\n")
-                e = card(f"🛠️ {titre}"[:256], SIGNATURES.sub("", suite).strip()[:3500] or None, config.COLOR_INFO)
-                e.url = c["html_url"]
-                par = "Claude" if "co-authored-by: claude" in suite.lower() else c["commit"]["author"]["name"]
-                e.set_footer(text=f"Mise à jour de MoonyBot · par {par} · {c['sha'][:7]}")
-                await ch.send(embed=e, silent=True)
-                await self.bot.db.set_setting("maj_commit", c["sha"])
+                details = SIGNATURES.sub("", suite).strip()
+                bloc = f"**[{titre}]({c['html_url']})**" + (f"\n{details}" if details else "")
+                longueur += len(bloc) + 2
+                if longueur > 3900:                 # Discord accepte 4096 caractères
+                    blocs.append(f"… et {rang - len(blocs)} changement(s) de plus sur GitHub" if blocs else bloc[:3900])
+                    break
+                blocs.append(bloc)
+            e = card("🛠️ Mise à jour de MoonyBot", "\n\n".join(blocs), config.COLOR_INFO)
+            e.set_footer(text=f"{rang} changement{'s' if rang > 1 else ''} · version {tous[0]['sha'][:7]}")
+            await ch.send(embed=e, silent=True)
+            await self.bot.db.set_setting("maj_commit", tous[0]["sha"])
         except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, KeyError, TypeError, ValueError) as exc:
             log.warning("Rapport de mise à jour impossible : %s", type(exc).__name__)
 
