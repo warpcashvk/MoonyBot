@@ -264,7 +264,7 @@ class Market(commands.Cog):
         if migrating:
             await self.remove_old_format(ch)       # l'ancien gros message est remplacé, sans nouveau ping
 
-        ping = role(guild, "fondateur")
+        ping = " ".join(r.mention for r in (role(guild, "fondateur"), role(guild, "etoile")) if r)
         pinged = migrating                          # les items déjà signalés ne re-pinguent pas
         current = {i.key for i in issues}
 
@@ -278,7 +278,7 @@ class Market(commands.Cog):
                 old = await self._msg(ch, prev and prev.get("msg"))
                 if old:
                     await old.delete()
-                content = ping.mention if ping and not pinged else None
+                content = ping if ping and not pinged else None
                 msg = await ch.send(content=content, embed=e,
                                     allowed_mentions=discord.AllowedMentions(roles=True))
                 pinged = True
