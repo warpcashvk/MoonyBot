@@ -13,7 +13,7 @@ from discord.ext import commands, tasks
 
 from core import config
 from core.db import DB_PATH
-from core.utils import category, channel, embed, fmt_duration, now, parse_duration, role, send_log, staff_level, today
+from core.utils import category, channel, embed, fmt_duration, now, parse_duration, role, send_log, staff_level
 from core.visuals import ansi, card
 
 log = logging.getLogger("moonybot.utility")
@@ -47,16 +47,20 @@ class Utility(commands.Cog):
     giveaway = app_commands.Group(name="giveaway", description="Gérer les giveaways",
                                   default_permissions=discord.Permissions(moderate_members=True))
 
+    events = app_commands.Group(name="events", description="Afficher ou cacher les salons événements et giveaways",
+                                default_permissions=discord.Permissions(administrator=True))
+    EVENT_CHOICES = [app_commands.Choice(name="📅 Événements", value="evenements"),
+                     app_commands.Choice(name="🎁 Giveaways", value="giveaways")]
+
     def __init__(self, bot):
         self.bot = bot
         bot.add_view(GiveawayView(self))
         self.giveaway_loop.start()
         self.stats_loop.start()
-        self.daily_report.start()
         self.daily_backup.start()
 
     def cog_unload(self):
-        for loop in (self.giveaway_loop, self.stats_loop, self.daily_report, self.daily_backup):
+        for loop in (self.giveaway_loop, self.stats_loop, self.daily_backup):
             loop.cancel()
 
     # -------------------------------------------------------------- infos
@@ -89,6 +93,7 @@ class Utility(commands.Cog):
         if staff_level(interaction.user) >= config.STAFF_LEVELS["fondateur"]:
             e.add_field(name="🔒 Fondateurs", inline=False, value=(
                 "`/restart` · redémarrer et mettre à jour le bot\n"
+                "`/events show` `/events hide` · afficher ou cacher événements et giveaways\n"
                 "`/market` · veille des prix\n`/access` · accès au tableau de bord"))
         await interaction.response.send_message(embed=e, ephemeral=True)
 
@@ -170,9 +175,43 @@ class Utility(commands.Cog):
         for a in answers:
             p.add_answer(text=a[:55])
         ch = salon or channel(interaction.guild, "evenements")
+        if await self.hidden(interaction, ch):
+            return
         content, allowed = self._ping(interaction.guild, ping.value) if ping else (None, None)
         await ch.send(content=content, poll=p, allowed_mentions=allowed)
         await interaction.response.send_message(f"📊 Sondage publié dans {ch.mention}.", ephemeral=True)
+
+    # -------------------------------------------------------------- salons événements et giveaways
+    async def hidden(self, interaction: discord.Interaction, ch) -> bool:
+        """Prévient et renvoie True si `ch` est caché : personne n'y verrait le message."""
+        for key in config.CHANNELS_TOGGLE:
+            if ch == channel(interaction.guild, key) and not await self.bot.get_cog("Structure").shown(key):
+                await interaction.response.send_message(
+                    f"🙈 {ch.mention} est caché en ce moment. Un Fondateur doit d'abord taper `/events show`.",
+                    ephemeral=True)
+                return True
+        return False
+
+    async def switch(self, interaction: discord.Interaction, salon, on: bool):
+        if staff_level(interaction.user) < config.STAFF_LEVELS["fondateur"]:
+            return await interaction.response.send_message("⛔ Réservé aux Fondateurs.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        keys = [salon.value] if salon else config.CHANNELS_TOGGLE
+        done = await self.bot.get_cog("Structure").toggle(interaction.guild, keys, on)
+        names = " et ".join(ch.mention for ch in done) or "Aucun salon trouvé"
+        await interaction.followup.send(f"👁️ Affiché : {names}" if on else f"🙈 Caché : {names}", ephemeral=True)
+
+    @events.command(name="show", description="Afficher les salons événements et giveaways")
+    @app_commands.describe(salon="Un seul des deux (par défaut : les deux)")
+    @app_commands.choices(salon=EVENT_CHOICES)
+    async def events_show(self, interaction: discord.Interaction, salon: app_commands.Choice[str] = None):
+        await self.switch(interaction, salon, True)
+
+    @events.command(name="hide", description="Cacher les salons événements et giveaways")
+    @app_commands.describe(salon="Un seul des deux (par défaut : les deux)")
+    @app_commands.choices(salon=EVENT_CHOICES)
+    async def events_hide(self, interaction: discord.Interaction, salon: app_commands.Choice[str] = None):
+        await self.switch(interaction, salon, False)
 
     # -------------------------------------------------------------- giveaways
     @giveaway.command(name="start", description="Lancer un giveaway")
@@ -187,6 +226,8 @@ class Utility(commands.Cog):
         if not seconds:
             return await interaction.response.send_message("Durée invalide. Ex. : 30m, 2h, 3j.", ephemeral=True)
         salon = salon or channel(interaction.guild, "giveaways")
+        if await self.hidden(interaction, salon):
+            return
         ends = now() + seconds
         e = self.gw_embed(prix, gagnants, ends, interaction.user, guild_only=guilde_seulement)
         r = discord.utils.get(interaction.guild.roles, name="🎁 Giveaways")
@@ -328,17 +369,6 @@ class Utility(commands.Cog):
     @staff_only("admin")
     async def stats(self, interaction: discord.Interaction):
         await interaction.response.send_message(embed=await self.stats_embed(), ephemeral=True)
-
-    @tasks.loop(time=dt.time(hour=0, minute=0, tzinfo=PARIS))
-    async def daily_report(self):
-        guild = self.bot.guild
-        ch = channel(guild, "statistiques") if guild else None
-        if ch:
-            await ch.send(embed=await self.stats_embed(1))
-
-    @daily_report.before_loop
-    async def _wait_report(self):
-        await self.bot.wait_until_ready()
 
     # -------------------------------------------------------------- sauvegardes
     def snapshot(self, guild: discord.Guild) -> dict:

@@ -86,7 +86,7 @@ def intro(key, m, r):
         e.add_field(name="🗺️ Les espaces du serveur", inline=False, value=ansi(
             ("blanc", "📜 ACCUEIL       › visiteurs et membres"),
             ("bleu", "💬 COMMUNAUTÉ    › visiteurs et membres"),
-            ("bleu", "🎉 ÉVÉNEMENTS    › visiteurs et membres"),
+            ("bleu", "🎉 ÉVÉNEMENTS    › ouvert quand il y en a"),
             ("bleu", "🎫 SUPPORT       › visiteurs et membres"),
             ("bleu", "🎙️ VOCAL         › visiteurs et membres"),
             ("jaune", "⚔️ LA GUILDE     › membres de la guilde"),
@@ -152,7 +152,7 @@ def intro(key, m, r):
     if key == "general":
         return None, [card("💬 Discussion générale",
                            "Le salon principal de la communauté. Parle de tout, dans la bonne humeur 😄\n"
-                           f"Pour une question précise, utilise plutôt {m('aide')}.", C.COLOR)]
+                           f"Pour une question au staff, ouvre un ticket dans {m('ticket_panel')}.", C.COLOR)]
     if key == "commandes":
         e = card("🤖 Commandes des bots", "Utilise les commandes ici pour ne pas encombrer les autres salons.",
                  C.COLOR_INFO)
@@ -169,26 +169,13 @@ def intro(key, m, r):
                  "Ces salons sont **réservés aux membres de Moonasty**. Les annonces internes de la guilde "
                  "arrivent ici.\n" + LINE, C.MOON_GOLD)
         e.add_field(name="🗂️ Les salons de la guilde", inline=False, value=(
-            f"{m('discussion_guilde')} · le QG des membres\n{m('strategie')} · objectifs et projets\n"
-            f"{m('astuces')} · guides et conseils\n{m('ressources')} · farm et besoins\n"
-            f"{m('commerce')} · échanges entre membres\n{m('vocal_guilde')} · vocal de la guilde"))
+            f"{m('discussion_guilde')} · le QG des membres\n{m('discussion_alliance')} · avec nos alliés\n"
+            f"{m('vocal_guilde')} · vocal de la guilde"))
         e.add_field(name="🤫 Discrétion", inline=False,
                     value="Ce qui se dit dans la guilde reste dans la guilde.")
         return "guilde", [e]
     if key == "discussion_guilde":
         return None, [card("💬 Le QG de la guilde", "Discussions entre membres de Moonasty.", C.MOON_GOLD)]
-    if key == "strategie":
-        return None, [card("🧠 Stratégie", "Objectifs de la guilde, projets en cours, organisation des sessions.\n"
-                                           "Astuce : crée un **fil** par projet pour garder le salon lisible.",
-                           C.LAVENDER)]
-    if key == "astuces":
-        return None, [card("📚 Astuces", "Guides, conseils et bonnes idées. Les meilleurs messages peuvent être "
-                                         "épinglés par le staff.", C.MOON_BLUE)]
-    if key == "ressources":
-        return None, [card("⛏️ Ressources", "Ce qu'on farme, ce qu'il nous manque, qui s'occupe de quoi.", C.MINT)]
-    if key == "commerce":
-        return None, [card("💰 Commerce", "Achats, ventes et échanges entre membres. Précise toujours le prix et "
-                                         "la quantité.", C.LANTERN)]
     if key == "warp_cash":
         e = card("💸 Warp Cash",
                  "Espace **réservé aux fondateurs** pour gérer le Warp Cash : les fermes et les shops en "
@@ -215,15 +202,6 @@ def intro(key, m, r):
                            f"🔔 Prends le rôle **🎁 Giveaways** dans {m('roles')} pour ne rien rater.", C.LAVENDER)]
 
     # ------------------------------------------------------------ SUPPORT
-    if key == "aide":
-        return None, [card("❓ Entraide", "Une question rapide ? Pose-la ici, la communauté et le staff t'aident.\n"
-                                         f"Pour une demande **privée**, ouvre un ticket dans {m('ticket_panel')}.",
-                           C.GLACIER)]
-    if key == "contact_staff":
-        return None, [card("📩 Contacter le staff", "Un message court et public pour le staff.\n"
-                                                    f"Pour tout ce qui est **privé** (signalement, problème "
-                                                    f"personnel), ouvre plutôt un ticket : {m('ticket_panel')}.",
-                           C.GLACIER)]
     if key == "tickets_info":
         e = card("📌 Comment fonctionnent les tickets",
                  "Un ticket est un **salon privé** entre toi et le staff concerné.\n" + LINE, C.GLACIER)
@@ -248,17 +226,9 @@ def intro(key, m, r):
             ("jaune", "Jaune   › avertissement ou timeout du staff"),
             ("rose", "Violet  › expulsion, bannissement, actions du staff"),
             ("vert", "Vert    › sanction levée, alerte terminée")))
+        e.add_field(name="👥 Arrivées et départs", inline=False,
+                    value="Arrivées, départs, règlement accepté, candidatures, rôles et pseudos arrivent aussi ici.")
         e.add_field(name="🤖 Échelle des mutes automatiques", value=_mute_ladder(), inline=False)
-        return None, [e]
-    if key == "arrivees":
-        e = card("👥 Arrivées et départs", "Le parcours des membres, du premier clic à la guilde :\n" + LINE,
-                 C.COLOR_OK)
-        e.add_field(name="Ce que tu verras ici", inline=False, value=ansi(
-            ("vert", "📥 Arrivée          › quelqu'un rejoint le serveur"),
-            ("cyan", "✅ Règlement accepté › il devient 🌍 Visiteur"),
-            ("jaune", "📝 Candidature      › acceptée ou refusée"),
-            ("bleu", "🎭 Rôles · 🏷️ Pseudo › changements de profil"),
-            ("gris", "📤 Départ           › quelqu'un quitte le serveur")))
         return None, [e]
     if key == "historique":
         return None, [card("🕓 Historique des messages",
@@ -277,8 +247,8 @@ def intro(key, m, r):
         return None, [card("🚨 Signalements", "Les signalements des membres. Clique sur **🙋 Prendre en charge** "
                                               "puis **✅ Classer** une fois traité.", C.COLOR_BAD)]
     if key == "statistiques":
-        return None, [card("📊 Statistiques", "Un rapport d'activité est publié ici chaque jour à minuit. "
-                                              "Tape `/stats` pour le voir à tout moment.", C.COLOR_INFO)]
+        return None, [card("📊 Statistiques", "Tape `/stats` pour voir l'activité du serveur. "
+                                              "Elle est aussi sur le tableau de bord.", C.COLOR_INFO)]
 
     # ------------------------------------------------------------ FONDATEURS
     if key == "fondateurs":

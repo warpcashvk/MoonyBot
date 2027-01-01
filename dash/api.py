@@ -20,7 +20,7 @@ from .server import ApiError, Me, route
 PARIS = ZoneInfo(config.TIMEZONE)
 LEVEL_NAMES = {1: "Support", 2: "Modérateur", 3: "Administrateur", 4: "Fondateur", 5: "Propriétaire"}
 # salons de journal : on n'y publie et on n'y modifie rien depuis le site
-LOG_CHANNELS = {config.CHANNELS[k] for k in ("rapports", "arrivees", "historique", "archives_tickets", "statistiques",
+LOG_CHANNELS = {config.CHANNELS[k] for k in ("rapports", "historique", "archives_tickets", "statistiques",
                                              "candidatures_staff", "signalements")}
 ARCHIVE_DIR = config.ARCHIVE_DIR
 ARCHIVE_CSP = "sandbox; default-src 'none'; img-src https:; style-src 'unsafe-inline'; frame-ancestors 'self'"
@@ -446,7 +446,7 @@ async def guild_add(me: Me, request, data):
         await me.db.execute("INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO "
                             "UPDATE SET pseudo=excluded.pseudo, updated_at=excluded.updated_at", m.id, pseudo, now())
     if not app:
-        await send_log(me.guild, "arrivees", log_card("⚔️ Ajouté à la guilde" + (
+        await send_log(me.guild, "rapports", log_card("⚔️ Ajouté à la guilde" + (
             " · doit accepter le règlement" if waits else ""), config.COLOR_OK, m,
                                                       f"{m.mention} ajouté par {me.member.mention} (tableau de bord)"))
     await me.log("ajout dans la guilde", str(m))
@@ -473,7 +473,7 @@ async def guild_remove(me: Me, request, data):
     await m.remove_roles(r, reason=f"{me.member} : {reason}"[:500])
     e = log_card("🚪 Retiré de la guilde", config.COLOR_WARN, m, f"{m.mention} retiré par {me.member.mention}")
     e.add_field(name="📝 Raison", value=reason, inline=False)
-    await send_log(me.guild, "arrivees", e)
+    await send_log(me.guild, "rapports", e)
     await me.log("retrait de la guilde", f"{m} · {reason}")
     return {"message": f"{m.display_name} n'est plus dans la guilde (reste sur le serveur)."}
 

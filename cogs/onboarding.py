@@ -106,7 +106,7 @@ class Onboarding(commands.Cog):
         e = card("✅ Accepter le règlement",
                  "J'ai lu le règlement et je m'engage à le respecter.\n\n"
                  "En cliquant, tu deviens **🌍 Visiteur** et tu débloques :\n"
-                 "> 💬 la communauté · 🎙️ les vocaux · 🎉 les événements · 🎫 le support\n\n"
+                 "> 💬 la communauté · 🎙️ les vocaux · 🎫 le support\n\n"
                  "Tant que tu n'as pas accepté, les autres salons restent cachés.",
                  config.COLOR_OK)
         await post_block(self.bot, "panel:verify", channel(guild, "reglement"), [e], VerifyView(self))
@@ -128,7 +128,7 @@ class Onboarding(commands.Cog):
         if age_days < config.ACCOUNT_MIN_AGE_DAYS:
             e = log_card("⛔ Validation refusée · compte trop récent", config.COLOR_BAD, member,
                          f"Compte créé {discord.utils.format_dt(member.created_at, 'R')}")
-            await send_log(guild, "arrivees", e)
+            await send_log(guild, "rapports", e)
             return await interaction.response.send_message(
                 embed=card("⛔ Compte trop récent", "Ton compte Discord a moins de 24 h. Réessaie demain !",
                            config.COLOR_BAD), ephemeral=True)
@@ -144,11 +144,11 @@ class Onboarding(commands.Cog):
         e = log_card("✅ Règlement accepté · devient 🌍 Visiteur" + (" · ⚠️ compte récent" if suspect else ""),
                      config.COLOR_WARN if suspect else config.GLACIER, member,
                      f"{member.mention}\nCompte créé {discord.utils.format_dt(member.created_at, 'R')}")
-        await send_log(guild, "arrivees", e)
+        await send_log(guild, "rapports", e)
         # Invité ou ajouté à la guilde avant d'avoir accepté le règlement : il y entre maintenant.
         if await self.bot.db.change("DELETE FROM settings WHERE key=?", wait_key(member.id)):
             await self.welcome(member, "Règlement accepté, entrée dans la guilde en attente")
-            await send_log(guild, "arrivees", log_card("⚔️ Règlement accepté · devient 👤 Membre", config.COLOR_OK,
+            await send_log(guild, "rapports", log_card("⚔️ Règlement accepté · devient 👤 Membre", config.COLOR_OK,
                                                        member, f"{member.mention} était attendu dans la guilde"))
         else:
             await self.dm_accepted(member)
@@ -215,7 +215,7 @@ class Onboarding(commands.Cog):
         await interaction.response.send_message(embed=card(
             "📨 Candidature envoyée !", "Merci ! Le staff va l'étudier et te répondra **en message privé**.\n"
                                        "En attendant, profite de la communauté 😉", config.COLOR_OK), ephemeral=True)
-        await send_log(guild, "arrivees", log_card(f"📝 Candidature n°{app_id} envoyée", config.COLOR_WARN, member,
+        await send_log(guild, "rapports", log_card(f"📝 Candidature n°{app_id} envoyée", config.COLOR_WARN, member,
                                                    f"Pseudo en jeu : **{data['pseudo']}**"))
 
     @staticmethod
@@ -322,7 +322,7 @@ class Onboarding(commands.Cog):
             ch = channel(guild, "candidatures_staff")
             if ch and app["message_id"]:
                 await (await ch.fetch_message(app["message_id"])).edit(content=None, embed=e, view=None)
-            await send_log(guild, "arrivees", log_card(
+            await send_log(guild, "rapports", log_card(
                 f"📝 Candidature n°{app_id} {'acceptée · devient 👤 Membre' if accepted else 'refusée'}",
                 config.COLOR_OK if accepted else config.COLOR_BAD, user, f"Décision de {reviewer.mention}"))
         except discord.HTTPException as exc:

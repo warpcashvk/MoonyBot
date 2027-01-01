@@ -1,8 +1,7 @@
-"""Journal du serveur, réparti en 3 salons clairs.
+"""Journal du serveur, réparti en 2 salons clairs.
 
 🕓・historique-messages   messages modifiés ou supprimés
-👥・arrivées-départs      arrivées, départs, rôles et pseudos
-🛡️・rapports-modération  bannissements, salons, rôles et actions des administrateurs
+🛡️・rapports-modération  arrivées, départs, pseudos, bannissements, salons, rôles et actions des administrateurs
 """
 import discord
 from discord.ext import commands
@@ -100,7 +99,7 @@ class Logs(commands.Cog):
         e.add_field(name="👤 Membre", value=member.mention, inline=True)
         e.add_field(name="🎂 Compte créé", value=discord.utils.format_dt(member.created_at, "R"), inline=True)
         e.add_field(name="📊 Membres", value=str(member.guild.member_count), inline=True)
-        await send_log(member.guild, "arrivees", e)
+        await send_log(member.guild, "rapports", e)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
@@ -113,7 +112,7 @@ class Logs(commands.Cog):
             e.add_field(name="📅 Arrivé", value=discord.utils.format_dt(member.joined_at, "R"), inline=True)
         e.add_field(name="📊 Membres", value=str(member.guild.member_count), inline=True)
         e.add_field(name="🎭 Rôles qu'il avait", value=roles[:1000], inline=False)
-        await send_log(member.guild, "arrivees", e)
+        await send_log(member.guild, "rapports", e)
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
@@ -124,11 +123,11 @@ class Logs(commands.Cog):
         if added or removed:
             lines = [("vert", f"+ {r.name}") for r in added] + [("rouge", f"- {r.name}") for r in removed]
             e = log_card("🎭 Rôles modifiés", config.COLOR_PURPLE, after, f"{after.mention}\n" + ansi(*lines))
-            await send_log(after.guild, "arrivees", e)
+            await send_log(after.guild, "rapports", e)
         if before.nick != after.nick:
             e = log_card("🏷️ Pseudo modifié", config.COLOR_INFO, after, ansi(
                 ("gris", f"Avant : {before.nick or before.name}"), ("cyan", f"Après : {after.nick or after.name}")))
-            await send_log(after.guild, "arrivees", e)
+            await send_log(after.guild, "rapports", e)
 
     # -------------------------------------------------------------- 🛡️ rapports
     @commands.Cog.listener()

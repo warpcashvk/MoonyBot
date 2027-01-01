@@ -173,7 +173,7 @@ class Structure(commands.Cog):
         viewers = {"public": [], "accueil": community + [R("allie")], "community": community,
                    "guild": guild_roles, "staff": staff,
                    "alliance": guild_roles + [R("allie")],
-                   "staff_high": staff_high, "founders": [R("fondateur")]}[access]
+                   "hidden": [], "staff_high": staff_high, "founders": [R("fondateur")]}[access]
         ow = {guild.default_role: discord.PermissionOverwrite(view_channel=(access == "public"))}
         for r in viewers:
             if r:
@@ -192,6 +192,29 @@ class Structure(commands.Cog):
                                                    manage_messages=True, embed_links=True, attach_files=True,
                                                    read_message_history=True, connect=True)
         return ow
+
+    async def shown(self, key: str) -> bool:
+        """Salon affiché ? Ceux de CHANNELS_TOGGLE restent cachés tant que /events show n'a pas été tapé."""
+        if key not in config.CHANNELS_TOGGLE:
+            return True
+        value = await self.bot.db.get_setting(f"salon_affiche:{key}")
+        if value is None and key == "giveaways":     # premier passage : ne pas cacher un giveaway en cours
+            return await self.bot.db.fetchone("SELECT 1 FROM giveaways WHERE ended=0") is not None
+        return value == "1"
+
+    async def toggle(self, guild, keys, on: bool) -> list:
+        """Affiche ou cache des salons de CHANNELS_TOGGLE. Renvoie les salons modifiés."""
+        done = []
+        for _ck, _n, _l, access, chans in config.LAYOUT:
+            for key, _name, kind, _o, _t, mode in chans:
+                ch = channel(guild, key)
+                if key not in keys or ch is None:
+                    continue
+                await ch.edit(overwrites=self.overwrites(guild, access if on else "hidden", mode, kind == "voice"),
+                              reason="MoonyBot : salon affiché" if on else "MoonyBot : salon caché")
+                await self.bot.db.set_setting(f"salon_affiche:{key}", int(on))
+                done.append(ch)
+        return done
 
     @staticmethod
     def _find(guild, names, kind):
@@ -249,7 +272,7 @@ class Structure(commands.Cog):
             ordered = []
             for i, (key, name, kind, old_names, topic, mode) in enumerate(chans):
                 voice = kind == "voice"
-                ow = self.overwrites(guild, access, mode, voice)
+                ow = self.overwrites(guild, access if await self.shown(key) else "hidden", mode, voice)
                 ch = self._find(guild, [name] + old_names, kind)
                 if ch is None:
                     if voice:

@@ -134,7 +134,7 @@ class Dashboard(commands.Cog):
                 await self.bot.db.execute(
                     "INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
                     "pseudo=excluded.pseudo, updated_at=excluded.updated_at", member.id, row["pseudo"], now())
-            await send_log(member.guild, "arrivees", log_card(
+            await send_log(member.guild, "rapports", log_card(
                 "⚔️ Arrivé par invitation personnelle · " + (
                     "devient 👤 Membre" if sent is not None else "doit accepter le règlement"), config.COLOR_OK, member,
                 f"{member.mention} · invité par <@{row['created_by']}>"
@@ -142,7 +142,7 @@ class Dashboard(commands.Cog):
 
     async def doubt(self, member, why: str):
         modo = role(member.guild, "modo")
-        await send_log(member.guild, "arrivees", log_card(
+        await send_log(member.guild, "rapports", log_card(
             "⚠️ Invitation personnelle à vérifier", config.COLOR_WARN, member,
             f"{member.mention} n'a **pas** été ajouté à la guilde automatiquement.\n{why}\n"
             "Ajoute-le à la main depuis le tableau de bord si tout est normal."),

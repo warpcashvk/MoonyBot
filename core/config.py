@@ -152,10 +152,6 @@ LAYOUT = [
         ("annonces_guilde", "📢・annonces-guilde", "text", [], "Les annonces réservées aux membres de la guilde", "ro"),
         ("discussion_guilde", "💬・discussion-guilde", "text", [], "Le QG des membres de Moonasty", "rw"),
         ("discussion_alliance", "🤝・discussion-alliance", "text", [], "Discussion entre la guilde et ses alliés", "alliance"),
-        ("strategie", "🧠・stratégie", "text", [], "Objectifs, projets et organisation de la guilde", "rw"),
-        ("astuces", "📚・astuces", "text", [], "Guides, conseils et bonnes idées", "rw"),
-        ("ressources", "⛏️・ressources", "text", [], "Farm, stocks et besoins en ressources", "rw"),
-        ("commerce", "💰・commerce", "text", [], "Achats, ventes et échanges entre membres", "rw"),
         ("warp_cash", "💸・warp-cash", "text", [], "Gestion du Warp Cash : shops, stocks, prix et site. Fondateurs uniquement", "founders"),
         ("vocal_guilde", "⚔️・vocal-guilde", "voice", [], None, "rw"),
     ]),
@@ -165,8 +161,6 @@ LAYOUT = [
     ]),
     ("support", "🎫 SUPPORT", [], "community", [
         ("ticket_panel", "🎫・ouvrir-un-ticket", "text", [], "Ouvre un ticket privé avec le staff", "ro"),
-        ("aide", "❓・aide", "text", [], "Une question rapide ? Pose-la ici, la communauté t'aide", "rw"),
-        ("contact_staff", "📩・contact-staff", "text", [], "Un message pour le staff (pour une demande privée, ouvre un ticket)", "rw"),
         ("tickets_info", "📌・tickets-informations", "text", [], "Comment fonctionnent les tickets", "ro"),
     ]),
     ("vocal", "🎙️ VOCAL", [], "community", [
@@ -178,16 +172,14 @@ LAYOUT = [
     ]),
     ("staff", "🛡️ STAFF", [], "staff", [
         ("rapports", "🛡️・rapports-modération", "text", ["⚖️・logs-sanctions"],
-         "Suppressions automatiques, mutes, sanctions, alertes et actions du staff", "log"),
-        ("arrivees", "👥・arrivées-départs", "text", ["👥・logs-membres"],
-         "Arrivées, départs, validations, candidatures, rôles et pseudos", "log"),
+         "Sanctions, alertes et actions du staff, arrivées, départs et candidatures", "log"),
         ("historique", "🕓・historique-messages", "text", ["📜・logs-messages"],
          "Messages modifiés et supprimés par les membres", "log"),
         ("archives_tickets", "🗂️・archives-tickets", "text", ["🗂️・logs-tickets"],
          "Tickets ouverts et fermés, avec la copie de chaque conversation", "log"),
         ("candidatures_staff", "📥・candidatures", "text", [], "Candidatures à valider (Modérateurs et plus)", "staff_high"),
         ("signalements", "🚨・signalements", "text", [], "Signalements envoyés par les membres", "rw"),
-        ("statistiques", "📊・statistiques", "text", [], "Rapport d'activité chaque jour à minuit", "log"),
+        ("statistiques", "📊・statistiques", "text", [], "L'activité du serveur : /stats ou le tableau de bord", "log"),
     ]),
     ("fondateurs", "🔒 FONDATEURS", [], "founders", [
         ("fondateurs", "🔒・fondateurs", "text", [], "Réservé aux fondateurs", "rw"),
@@ -201,7 +193,11 @@ CHANNELS_REMOVED = [
     "⚔️・guerre", "⚔️・vocal-guerre", "🎵・vocal-musique", "📋・logs-staff",
     "🎮・gaming", "😂・memes",
     "💬・discussion-staff", "📝・notes-membres", "🔒・réunions-staff",
+    "🧠・stratégie", "📚・astuces", "⛏️・ressources", "💰・commerce", "❓・aide", "📩・contact-staff",
+    "👥・arrivées-départs",
 ]
+# salons cachés la plupart du temps : /events show et /events hide (Fondateurs)
+CHANNELS_TOGGLE = ["evenements", "giveaways"]
 CATEGORIES = {k: name for k, name, *_ in LAYOUT}
 CATEGORIES.update({"tickets": "🎟️ TICKETS", "stats": "📊 STATISTIQUES"})
 CHANNELS = {key: name for _c, _n, _o, _a, chans in LAYOUT for key, name, *_ in chans}
