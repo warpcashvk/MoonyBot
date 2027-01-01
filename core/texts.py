@@ -99,10 +99,9 @@ def intro(key, m, r):
             ("bleu", "💎 VIP · ⭐ Booster  › nos soutiens"),
             ("bleu", "👤 Membre           › membre de la guilde"),
             ("blanc", "🌍 Visiteur         › membre de la communauté")))
-        e.add_field(name="📈 Les rangs d'activité", inline=False,
-                    value="Gagne de l'XP en discutant et en vocal, puis débloque des rangs :\n" +
-                          " · ".join(f"**{n}** (niv. {lvl})" for lvl, n, _ in C.LEVEL_ROLES) +
-                          f"\nTon niveau : `/niveau` dans {m('commandes')}")
+        e.add_field(name="📈 Les niveaux", inline=False,
+                    value="Gagne de l'XP en discutant et en vocal pour monter de niveau.\n"
+                          f"Ton niveau : `/niveau` dans {m('commandes')}")
         return "informations", [e]
 
     if key == "roles":

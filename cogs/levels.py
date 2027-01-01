@@ -1,4 +1,4 @@
-"""Niveaux et expérience : XP par message et en vocal, rôles de palier, classement."""
+"""Niveaux et expérience : XP par message et en vocal, niveaux, classement."""
 import asyncio
 import random
 
@@ -8,7 +8,7 @@ from discord.ext import commands, tasks
 
 from core import config
 from core.utils import channel, embed, now, today
-from core.visuals import ansi, card
+from core.visuals import card
 
 
 def progress_bar(value: int, total: int, size: int = 10) -> str:
@@ -77,17 +77,10 @@ class Levels(commands.Cog):
             await self.level_up(member, new_level)
 
     async def level_up(self, member: discord.Member, level: int):
-        new_role = await self.sync_level_role(member, level)
         ch = channel(member.guild, "commandes")
         if ch:
             e = card("🎉 Niveau supérieur !", f"{member.mention} passe au **niveau {level}** !",
-                     new_role.colour.value if new_role and new_role.colour.value else config.COLOR_PURPLE,
-                     thumbnail=member.display_avatar.url)
-            if new_role:
-                e.add_field(name="🏅 Nouveau rang", value=ansi(("jaune", new_role.name)), inline=False)
-            nxt = next(((lv, n) for lv, n, _ in config.LEVEL_ROLES if lv > level), None)
-            if nxt:
-                e.set_footer(text=f"Prochain rang : {nxt[1]} au niveau {nxt[0]} • Moonasty")
+                     config.COLOR_PURPLE, thumbnail=member.display_avatar.url)
             # Pas de mention, sauf pour ceux qui l'ont demandée avec /option.
             if await self.wants_ping(member.id):
                 await ch.send(content=member.mention, embed=e,
@@ -109,19 +102,6 @@ class Levels(commands.Cog):
             e.add_field(name="📢 Annonces, giveaways et événements", inline=False,
                         value=f"Ces notifications se choisissent dans {roles.mention}.")
         return e
-
-    async def sync_level_role(self, member: discord.Member, level: int):
-        """Donne le rôle de palier le plus haut atteint et retire les autres."""
-        reached = [name for lvl, name, _ in config.LEVEL_ROLES if level >= lvl]
-        target = discord.utils.get(member.guild.roles, name=reached[-1]) if reached else None
-        all_level = {name for _, name, _ in config.LEVEL_ROLES}
-        to_remove = [r for r in member.roles if r.name in all_level and r != target]
-        if to_remove:
-            await member.remove_roles(*to_remove, reason="Changement de rang")
-        if target and target not in member.roles:
-            await member.add_roles(target, reason=f"Niveau {level}")
-            return target
-        return None
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
@@ -166,9 +146,6 @@ class Levels(commands.Cog):
         e.add_field(name="💬 Messages", value=str(msgs))
         e.add_field(name=f"Progression : {xp} / {need} XP", inline=False,
                     value=f"{progress_bar(xp, need)} **{int(100 * xp / need) if need else 0} %**")
-        nxt = next(((l, n) for l, n, _ in config.LEVEL_ROLES if l > lvl), None)
-        if nxt:
-            e.set_footer(text=f"Prochain rang : {nxt[1]} au niveau {nxt[0]}")
         await interaction.response.send_message(embed=e)
 
     @app_commands.command(name="option", description="Choisir si tu veux être mentionné à chaque niveau")
@@ -194,7 +171,6 @@ class Levels(commands.Cog):
     @xp_group.command(name="reset", description="Remettre à zéro le niveau d'un membre")
     async def xp_reset(self, interaction: discord.Interaction, membre: discord.Member):
         await self.bot.db.execute("DELETE FROM xp WHERE user_id=?", membre.id)
-        await self.sync_level_role(membre, 0)
         await interaction.response.send_message(f"🔄 Niveau de {membre.mention} remis à zéro.", ephemeral=True)
 
 

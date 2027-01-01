@@ -74,7 +74,8 @@ ROLES = {
 # anciens noms -> renommés automatiquement
 ROLE_RENAMES = {"🆕 Nouveau membre": "🌍 Visiteur"}
 # rôles supprimés automatiquement
-ROLES_REMOVED = ["⚔️ Alertes guerre", "⚔️ Guerrier"]
+ROLES_REMOVED = ["⚔️ Alertes guerre", "⚔️ Guerrier",
+                 "🪓 Thrall", "🛡️ Drengr", "⚔️ Huscarl", "🐉 Berserker", "🏆 Jarl"]   # anciens rôles d'XP
 STAFF_LEVELS = {"fondateur": 4, "etoile": 4, "admin": 3, "modo": 2, "support": 1}
 
 SELF_ROLES = {
@@ -111,14 +112,6 @@ SELF_ROLES = {
         ],
     },
 }
-
-LEVEL_ROLES = [
-    (5, "🪓 Thrall", 0x8D6E63),
-    (10, "🛡️ Drengr", 0x607D8B),
-    (20, "⚔️ Huscarl", 0x3498DB),
-    (35, "🐉 Berserker", 0xE67E22),
-    (50, "🏆 Jarl", 0xF1C40F),
-]
 
 # ---------------------------------------------------------------- grades de la guilde en jeu (cogs/grades.py)
 # grade donné par l'API VikingCraft -> rôle Discord, sans aucune permission. « Membre en jeu » ne se confond pas

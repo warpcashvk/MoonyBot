@@ -119,7 +119,6 @@ class Structure(commands.Cog):
         if role(guild, "etoile") is None:
             await self.create_star(guild)
         wanted = [(n, col, ment) for g in config.SELF_ROLES.values() for n, _e, col, ment, _d in g["roles"]]
-        wanted += [(n, col, False) for _l, n, col in config.LEVEL_ROLES]
         wanted += [(n, col, False) for n, col in config.GRADES.values()]
         for name, color, mentionable in wanted:
             if discord.utils.get(guild.roles, name=name) is None:
