@@ -120,6 +120,20 @@ LEVEL_ROLES = [
     (50, "🏆 Jarl", 0xF1C40F),
 ]
 
+# ---------------------------------------------------------------- grades de la guilde en jeu (cogs/grades.py)
+# grade donné par l'API VikingCraft -> rôle Discord, sans aucune permission. « Membre en jeu » ne se confond pas
+# avec 👤 Membre, le rôle qui ouvre LA GUILDE.
+GUILDE_ID = "gld_64ea24c61cbe"     # MOONASTY sur VikingCraft
+GRADES_MINUTES = 10
+GRADES = {
+    "Chef": ("🏰 Chef", 0xF2D49B),
+    "Officier": ("🎖️ Officier", 0xE67E22),
+    "Vétéran": ("🏅 Vétéran", 0x8F86E8),
+    "Membre": ("🗡️ Membre en jeu", 0x6A82E0),
+    "Recrue": ("🌱 Recrue", 0x7FD1AE),
+    "À l'essai": ("⏳ À l'essai", 0x95A5A6),
+}
+
 # ---------------------------------------------------------------- structure
 # Accès d'une catégorie :
 #   accueil   : comme community, avec en plus les alliés

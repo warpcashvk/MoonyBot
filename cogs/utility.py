@@ -86,7 +86,8 @@ class Utility(commands.Cog):
                 "`/warn` `/warnings` `/timeout` `/untimeout` `/note` `/notes` `/slowmode` `/poll`"))
             e.add_field(name="⚔️ Modérateurs", inline=False, value=(
                 "`/unwarn` `/kick` `/ban` `/tempban` `/unban` `/purge` "
-                "`/lock` `/unlock` `/announce` `/giveaway`"))
+                "`/lock` `/unlock` `/announce` `/giveaway`\n"
+                "`/grade voir` `/grade lier` `/grade delier` · grades de la guilde en jeu"))
             e.add_field(name="👑 Administrateurs", inline=False, value=(
                 "`/clear-warnings` `/xp` `/antiraid` `/backup` `/stats`"))
             e.add_field(name="🎟️ Tickets", inline=False, value="`/ticket add` `/ticket remove` `/ticket close`")

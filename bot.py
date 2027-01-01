@@ -33,6 +33,7 @@ COGS = [
     "cogs.levels",
     "cogs.utility",
     "cogs.annuaire",
+    "cogs.grades",
     "cogs.voice",
     "cogs.market",
     "cogs.ventes",

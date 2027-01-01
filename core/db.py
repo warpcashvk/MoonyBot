@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS giveaway_entries (
     message_id INTEGER, user_id INTEGER, PRIMARY KEY (message_id, user_id));
 CREATE TABLE IF NOT EXISTS profiles (
     user_id INTEGER PRIMARY KEY, pseudo TEXT, notes TEXT, updated_at INTEGER);
+CREATE TABLE IF NOT EXISTS grade_links (
+    user_id INTEGER PRIMARY KEY, pseudo TEXT NOT NULL UNIQUE COLLATE NOCASE, par INTEGER, created_at INTEGER,
+    parti INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS daily_stats (
     day TEXT PRIMARY KEY, joins INTEGER DEFAULT 0, leaves INTEGER DEFAULT 0, messages INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS infractions (
