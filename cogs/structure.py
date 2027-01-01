@@ -14,12 +14,11 @@ import discord
 from discord.ext import commands
 
 from core import config
-from core.texts import intro
+from core.texts import Contexte, intro
 from core.utils import category, channel, role
-from core.visuals import banner_file
 
 log = logging.getLogger("moonybot.structure")
-PURGED_CATEGORIES = {"accueil", "communaute", "guilde", "evenements", "support"}
+PUBLIC_CATEGORIES = {"accueil", "communaute", "guilde", "evenements", "support"}
 BASE = discord.Permissions(view_channel=True, send_messages=True, read_message_history=True, add_reactions=True,
                            embed_links=True, attach_files=True, connect=True, speak=True, use_voice_activation=True,
                            change_nickname=True, create_instant_invite=True, use_application_commands=True,
@@ -30,28 +29,30 @@ ALLY = discord.Permissions(send_messages=True, read_message_history=True, add_re
                            attach_files=True, use_external_emojis=True, send_messages_in_threads=True)
 
 
-async def post_block(bot, key: str, ch, embeds: list, view=None, banner: str | None = None, pin=False):
-    """Publie (ou met à jour) un bloc de messages identifié par `key`."""
+async def post_block(bot, key: str, ch, panel, pin=False):
+    """Publie (ou modifie sur place) le message permanent identifié par `key`."""
     if ch is None:
         return
+    msg = None
     msg_id = await bot.db.get_setting(f"msg:{key}")
     if msg_id:
         try:
             msg = await ch.fetch_message(int(msg_id))
-            # La bannière est une simple image jointe, affichée en grand au-dessus des cadres.
-            # (Une bannière DANS un cadre s'affiche en double dès que Discord modifie le message.)
-            if banner:
-                f, _ = banner_file(banner)
-                if [a.filename for a in msg.attachments] != [f.filename]:
-                    await msg.edit(embeds=embeds, attachments=[f], view=view)
-                    return msg
-            await msg.edit(embeds=embeds, view=view)
+            # content et embeds vidés : un ancien message à cadres classiques passe ainsi au nouveau format
+            await msg.edit(content=None, embeds=[], attachments=[f for f in [panel.file()] if f], view=panel)
             return msg
-        except (discord.NotFound, discord.HTTPException):
-            pass
-    files = [banner_file(banner)[0]] if banner else []
-    msg = await ch.send(embeds=embeds, files=files, view=view)
+        except discord.NotFound:
+            msg = None
+        except discord.HTTPException as exc:
+            log.warning("Message %s remplacé, modification impossible : %s", key, exc)
+    f = panel.file()
+    old, msg = msg, await ch.send(view=panel, silent=True, **({"file": f} if f else {}))
     await bot.db.set_setting(f"msg:{key}", msg.id)
+    if old:
+        try:
+            await old.delete()
+        except discord.HTTPException:
+            pass
     if pin:
         try:
             await msg.pin()
@@ -62,6 +63,12 @@ async def post_block(bot, key: str, ch, embeds: list, view=None, banner: str | N
         except discord.HTTPException:
             pass
     return msg
+
+
+async def post_intro(bot, guild: discord.Guild, key: str, pin=False):
+    panel = intro(key, Contexte(bot, guild))
+    if panel:
+        await post_block(bot, f"intro:{key}", channel(guild, key), panel, pin=pin)
 
 
 class Structure(commands.Cog):
@@ -83,14 +90,11 @@ class Structure(commands.Cog):
             await self.sync_roles(guild)
             await self.sync_channels(guild)
             await self.sync_native_automod(guild)
-            rebuild = await self.bot.db.get_setting("layout_version") != str(config.LAYOUT_VERSION)
-            if rebuild:
-                await self.purge_old_messages(guild)
-            await self.post_intros(guild, rebuild)
+            await self.retire_panels(guild)
+            await self.post_intros(guild)
             for cog in self.bot.cogs.values():
                 if hasattr(cog, "ensure_panels"):
                     await cog.ensure_panels(guild)
-            await self.bot.db.set_setting("layout_version", config.LAYOUT_VERSION)
         except Exception:
             log.exception("Erreur pendant la mise en place du serveur")
         finally:
@@ -327,48 +331,27 @@ class Structure(commands.Cog):
                 log.info("Règle AutoMod native désactivée : %s", rule.name)
 
     # -------------------------------------------------------------- messages
-    async def purge_old_messages(self, guild: discord.Guild):
-        """Supprime les anciens messages du bot dans les salons publics avant de republier."""
-        names = {name for ck, _n, _l, _a, chans in config.LAYOUT if ck in PURGED_CATEGORIES
-                 for _k, name, kind, *_ in chans if kind == "text"}
-        for ch in guild.text_channels:
-            if ch.name not in names:
+    async def retire_panels(self, guild: discord.Guild):
+        """Supprime les anciens messages de boutons : ils font maintenant partie du message de leur salon."""
+        for key, ch in (("panel:verify", "reglement"), ("panel:apply", "candidature"), ("panel:tickets", "ticket_panel"),
+                        *((f"panel:roles:{g}", "roles") for g in config.SELF_ROLES)):
+            msg_id, ch = await self.bot.db.get_setting(f"msg:{key}"), channel(guild, ch)
+            if not msg_id or ch is None:
                 continue
             try:
-                await ch.purge(limit=100, check=lambda m: m.author.id == self.bot.user.id, bulk=True)
-            except discord.HTTPException:
-                async for m in ch.history(limit=100):
-                    if m.author.id == self.bot.user.id:
-                        await m.delete()
-        # On n'oublie QUE les messages des salons purgés (intros publiques et panneaux). Les intros des
-        # salons staff/fondateurs restent suivies et seront modifiées sur place, sans doublon.
-        public_keys = {k for ck, _n, _l, _a, chans in config.LAYOUT if ck in PURGED_CATEGORIES
-                       for k, *_ in chans}
-        for row in await self.bot.db.fetchall("SELECT key FROM settings WHERE key LIKE 'msg:%' OR key LIKE 'panel:%'"):
-            key = row["key"]
-            if key.startswith(("msg:panel:", "panel:")) or key.removeprefix("msg:intro:") in public_keys:
-                await self.bot.db.execute("DELETE FROM settings WHERE key=?", key)
-        log.info("Anciens messages du bot supprimés")
+                await ch.get_partial_message(int(msg_id)).delete()
+            except discord.NotFound:
+                pass
+            except discord.HTTPException as exc:
+                log.warning("Ancien message %s impossible à supprimer : %s", key, exc)
+                continue
+            await self.bot.db.execute("DELETE FROM settings WHERE key=?", f"msg:{key}")
 
-    async def post_intros(self, guild: discord.Guild, rebuild: bool):
-        def m(k):
-            c = channel(guild, k)
-            return c.mention if c else f"#{config.CHANNELS.get(k, k)}"
-
-        def r(k):
-            x = role(guild, k)
-            return x.mention if x else k
-
+    async def post_intros(self, guild: discord.Guild):
         for ckey, _n, _l, _a, chans in config.LAYOUT:
             for key, _name, kind, *_ in chans:
-                if kind != "text":
-                    continue
-                spec = intro(key, m, r)
-                if spec is None:
-                    continue
-                banner, embeds = spec
-                await post_block(self.bot, f"intro:{key}", channel(guild, key), embeds, banner=banner,
-                                 pin=ckey not in PURGED_CATEGORIES)
+                if kind == "text":
+                    await post_intro(self.bot, guild, key, pin=ckey not in PUBLIC_CATEGORIES)
 
 
 async def setup(bot):

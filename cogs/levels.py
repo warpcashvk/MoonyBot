@@ -7,7 +7,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from core import config
-from core.utils import channel, embed, now, today
+from core.utils import channel, now, propre, today
 from core.visuals import card
 
 
@@ -74,13 +74,15 @@ class Levels(commands.Cog):
             "messages=messages+?, last_msg=CASE WHEN ?>0 THEN excluded.last_msg ELSE last_msg END",
             member.id, xp, new_level, message_count, now(), message_count, message_count)
         if new_level > level:
-            await self.level_up(member, new_level)
+            await self.level_up(member, new_level, xp)
 
-    async def level_up(self, member: discord.Member, level: int):
+    async def level_up(self, member: discord.Member, level: int, xp: int):
         ch = channel(member.guild, "commandes")
         if ch:
-            e = card("🎉 Niveau supérieur !", f"{member.mention} passe au **niveau {level}** !",
-                     config.COLOR_PURPLE, thumbnail=member.display_avatar.url)
+            need = config.xp_for_next(level)
+            e = card(f"Niveau {level}", f"Bravo {member.mention} ! Encore **{need - xp} XP** avant le niveau "
+                     f"{level + 1}.\n{progress_bar(xp, need)}", config.COLOR_PURPLE, pose="fete",
+                     over=propre(member.display_name))
             # Pas de mention, sauf pour ceux qui l'ont demandée avec /option.
             if await self.wants_ping(member.id):
                 await ch.send(content=member.mention, embed=e,
@@ -139,13 +141,11 @@ class Levels(commands.Cog):
         rank_row = await self.bot.db.fetchone(
             "SELECT COUNT(*)+1 AS r FROM xp WHERE level>? OR (level=? AND xp>?)", lvl, lvl, xp)
         need = config.xp_for_next(lvl)
-        e = card(f"📈 Niveau de {membre.display_name}", None, membre.colour.value or config.COLOR_PURPLE,
-                 thumbnail=membre.display_avatar.url)
-        e.add_field(name="⭐ Niveau", value=f"**{lvl}**")
-        e.add_field(name="🏆 Classement", value=f"#{rank_row['r']}")
-        e.add_field(name="💬 Messages", value=str(msgs))
-        e.add_field(name=f"Progression : {xp} / {need} XP", inline=False,
-                    value=f"{progress_bar(xp, need)} **{int(100 * xp / need) if need else 0} %**")
+        e = card(f"Niveau {lvl}", f"Encore **{need - xp} XP** avant le niveau {lvl + 1}.\n{progress_bar(xp, need)}",
+                 config.COLOR_PURPLE, thumbnail=membre.display_avatar.url, over=propre(membre.display_name))
+        e.add_field(name="Classement", value=f"#{rank_row['r']}")
+        e.add_field(name="Messages", value=str(msgs))
+        e.add_field(name="XP", value=f"{xp} / {need}")
         await interaction.response.send_message(embed=e)
 
     @app_commands.command(name="option", description="Choisir si tu veux être mentionné à chaque niveau")
@@ -160,8 +160,9 @@ class Levels(commands.Cog):
         medals = ["🥇", "🥈", "🥉"] + [f"`{i}.`" for i in range(4, 11)]
         lines = [f"{medals[i]} <@{r['user_id']}> · niveau **{r['level']}** ({r['messages']} messages)"
                  for i, r in enumerate(rows)]
-        await interaction.response.send_message(embed=embed("🏆 Classement Moonasty",
-                                                            "\n".join(lines) or "Personne pour l'instant."))
+        await interaction.response.send_message(embed=card(
+            "Les plus actifs", "\n".join(lines) or "Personne pour l'instant.", config.COLOR_PURPLE, pose="fete",
+            over="Classement Moonasty"))
 
     @xp_group.command(name="add", description="Ajouter de l'XP à un membre")
     async def xp_add(self, interaction: discord.Interaction, membre: discord.Member, montant: int):

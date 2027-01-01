@@ -1,273 +1,320 @@
-"""Messages de présentation de chaque salon.
+"""Messages permanents de chaque salon.
 
-intro(clé, m, r) renvoie (bannière ou None, [embeds]) ou None.
-m("clé") donne la mention d'un salon, r("clé") celle d'un rôle.
+intro(clé, x) renvoie un Panel (core/panels.py) ou None. `x` (Contexte) donne les liens vers les salons et les boutons
+fournis par les modules : x.m("clé") mentionne un salon, x.url("clé") l'ouvre, x.controls("clé") place ses boutons.
 """
-from . import config
-from .utils import fmt_duration
-from .visuals import LINE, ansi, card
+import discord
 
-C = config
+from . import config as C
+from .panels import Panel, controls, head, line, sep
+from .utils import channel, fmt_duration
+
+SITE = "https://warpcashvk.github.io"
 
 
-def _mute_ladder():
+class Contexte:
+    def __init__(self, bot, guild: discord.Guild):
+        self.bot, self.guild = bot, guild
+
+    def m(self, key: str) -> str:
+        c = channel(self.guild, key)
+        return c.mention if c else f"#{C.CHANNELS.get(key, key)}"
+
+    def url(self, key: str) -> str | None:
+        c = channel(self.guild, key)
+        return c.jump_url if c else None
+
+    def controls(self, key: str) -> list:
+        """Rangées de boutons d'un salon, données par le module concerné (bot.controls)."""
+        make = self.bot.controls.get(key)
+        return [controls(v) for v in make(self.guild)] if make else []
+
+
+def _mute_ladder() -> str:
     steps = C.AUTO_MUTE_STEPS          # modifiables depuis le tableau de bord
-    lines = [("gris", "Infraction    Sanction automatique")]
+    out = []
     for i, seconds in enumerate(steps, start=1):
-        rank = ("1re" if i == 1 else f"{i}e") + (" et plus" if i == len(steps) else "")
-        lines.append(("jaune" if i < 3 else "rouge", f"{rank:<14}mute {fmt_duration(seconds)}"))
-    return ansi(*lines, ("cyan", f"Remise à zéro après {C.AUTO_RESET_DAYS} jours sans infraction"))
+        rank = ("1re" if i == 1 else f"{i}e") + " infraction" + (" et plus" if i == len(steps) else "")
+        out.append(f"- {rank} : muet **{fmt_duration(seconds)}**")
+    return "\n".join(out) + f"\n-# Le compteur repart à zéro après {C.AUTO_RESET_DAYS} jours sans infraction."
 
 
-def intro(key, m, r):
+def intro(key: str, x: Contexte) -> Panel | None:
+    m, url = x.m, x.url
+    help_line = f"-# Une question ? Ouvre un ticket dans {m('ticket_panel')}."
+
     # ------------------------------------------------------------ ACCUEIL
     if key == "bienvenue":
-        e = card("🌙 Bienvenue sur Moonasty !",
-                 "Ici, c'est le serveur de la **guilde Moonasty**, mais aussi une **communauté ouverte** : "
-                 "tu peux venir discuter et jouer avec nous sans être dans la guilde.\n" + LINE,
-                 C.COLOR)
-        e.add_field(name="🧭 Par où commencer ?", inline=False, value=ansi(
-            ("jaune", "ÉTAPE 1 › Choisis tes rôles"),
-            ("bleu", "ÉTAPE 2 › Profite de la communauté : discussions et vocaux"),
-            ("cyan", "ÉTAPE 3 › Tu veux rejoindre la guilde ? Postule !")))
-        e.add_field(name="📜 Règlement", value=m("reglement"), inline=True)
-        e.add_field(name="🎭 Tes rôles", value=m("roles"), inline=True)
-        e.add_field(name="📝 Postuler", value=m("candidature"), inline=True)
-        e.add_field(name="🌍 Visiteur", inline=True,
-                    value="Accès à la **communauté**, aux **vocaux** et au **support**.")
-        e.add_field(name="👤 Membre de la guilde", inline=True,
-                    value="Tout ça **+ l'espace ⚔️ LA GUILDE** réservé aux membres acceptés.")
-        e.add_field(name="❓ Besoin d'aide ?", value=f"Ouvre un ticket dans {m('ticket_panel')}.", inline=False)
-        return "bienvenue", [e]
+        return Panel(
+            C.MOON_GOLD,
+            head("Bienvenue chez Moonasty",
+                 "Une guilde VikingCraft, et une communauté ouverte à tous. Tu peux discuter et jouer avec nous "
+                 "**sans être dans la guilde**."),
+            sep(),
+            "## Par où commencer",
+            line("Choisis tes rôles", "Tes notifications, ton style de jeu, tes horaires.", "Mes rôles", url("roles")),
+            line("Viens discuter", "Le salon général et les vocaux sont ouverts.", "Discussion", url("general")),
+            line("Rejoins la guilde", "Un formulaire de 2 minutes, le staff te répond en privé.", "Postuler",
+                 url("candidature")),
+            sep(),
+            "**🌍 Visiteur** : la communauté, les vocaux et le support.\n"
+            "**👤 Membre** : tout ça, et l'espace **⚔️ LA GUILDE**.",
+            f"-# Les règles sont dans {m('reglement')}. Une question ? Ouvre un ticket dans {m('ticket_panel')}.",
+            banner="bienvenue")
 
     if key == "reglement":
-        e = card("📜 Le règlement de Moonasty",
-                 "En restant sur le serveur, tu acceptes ces règles. Elles s'appliquent partout : salons, vocaux, "
-                 "messages privés entre membres.\n" + LINE, C.LAVENDER)
         rules = [
-            ("🤝 1 · Respect", "Sois courtois avec tout le monde. Pas de moqueries, pas de provocations."),
-            ("🚫 2 · Insultes et harcèlement", "Interdits, tout comme les propos haineux, racistes, sexistes ou "
-                                              "homophobes, et les menaces."),
-            ("💬 3 · Spam", "Pas de flood, de messages répétés, de majuscules abusives ni de pavés inutiles."),
-            ("🔗 4 · Liens", "Pas de liens douteux, raccourcis ou piégés. Les liens dangereux sont supprimés "
-                            "automatiquement."),
-            ("📣 5 · Publicité", "Pas de pub ni d'invitation vers d'autres serveurs Discord sans accord du staff, "
-                                "y compris en message privé."),
-            ("🔔 6 · Mentions", "Pas de mentions en masse ni de pings inutiles du staff. Pour une demande, "
-                               "ouvre un ticket."),
-            ("🖼️ 7 · Contenus", "Rien de choquant, violent, NSFW ou illégal. Chaque chose dans son salon."),
-            ("🎮 8 · En jeu", "Pas de triche ni d'exploitation de bugs. Le fair-play avant tout."),
+            ("Respect", "Sois courtois avec tout le monde. Pas de moqueries, pas de provocations."),
+            ("Insultes et harcèlement", "Interdits, tout comme les propos haineux, racistes, sexistes ou homophobes, "
+                                        "et les menaces."),
+            ("Spam", "Pas de flood, de messages répétés, de majuscules abusives ni de pavés inutiles."),
+            ("Liens", "Pas de liens douteux, raccourcis ou piégés. Les liens dangereux sont supprimés "
+                      "automatiquement."),
+            ("Publicité", "Pas de pub ni d'invitation vers d'autres serveurs Discord sans accord du staff, y compris "
+                          "en message privé."),
+            ("Mentions", "Pas de mentions en masse ni de pings inutiles du staff. Pour une demande, ouvre un ticket."),
+            ("Contenus", "Rien de choquant, violent, NSFW ou illégal. Chaque chose dans son salon."),
+            ("En jeu", "Pas de triche ni d'exploitation de bugs. Le fair-play avant tout."),
         ]
-        for name, value in rules:
-            e.add_field(name=name, value=value, inline=False)
-        s = card("⚖️ Les sanctions", "La **modération automatique** supprime les messages qui ne respectent pas "
-                                    "le règlement et applique un mute progressif :", C.COLOR_BAD)
-        s.add_field(name="🤖 Modération automatique", value=_mute_ladder(), inline=False)
-        s.add_field(name="👮 Sanctions du staff", inline=False,
-                    value="Avertissement → timeout → expulsion → bannissement temporaire ou définitif.\n"
-                          "**3** avertissements = 1 h de mute · **5** = 24 h · **7** = expulsion.")
-        s.add_field(name="🚨 Un problème ?", inline=False,
-                    value=f"Fais un clic droit sur un message → **Applications → Signaler ce message**, "
-                          f"ou ouvre un ticket dans {m('ticket_panel')}.")
-        return "reglement", [e, s]
+        buttons = x.controls("reglement")
+        return Panel(
+            C.GLACIER,
+            head("Le règlement", "En restant sur le serveur, tu acceptes ces règles. Elles valent partout : salons, "
+                                 "vocaux et messages privés entre membres."),
+            sep(),
+            "\n".join(f"### {i}. {t}\n{d}" for i, (t, d) in enumerate(rules, start=1)),
+            sep(True),
+            "## Les sanctions",
+            "### Modération automatique\nElle supprime les messages interdits et rend muet de plus en plus longtemps.\n"
+            + _mute_ladder(),
+            "### Sanctions du staff\nAvertissement, puis muet, puis expulsion ou bannissement.\n"
+            "- **3** avertissements : muet 1 h\n- **5** avertissements : muet 24 h\n- **7** avertissements : expulsion",
+            sep(),
+            line("Un problème ?", "Clic droit sur un message, puis **Applications → Signaler ce message**. "
+                                  "Ou ouvre un ticket.", "Ouvrir un ticket", url("ticket_panel")),
+            *([sep(True), "## Accepter le règlement\nTu deviens **🌍 Visiteur** et les salons de la communauté s'ouvrent.",
+               *buttons] if buttons else []),
+            banner="reglement")
 
     if key == "annonces":
-        e = card("📢 Annonces officielles",
-                 f"Les nouvelles importantes du serveur arrivent ici.\n\n🔔 Pour être prévenu, prends le rôle "
-                 f"**🔔 Annonces** dans {m('roles')}.", C.COLOR_INFO)
-        return None, [e]
+        return Panel(
+            C.MOON_GOLD,
+            head("Annonces", "Les nouvelles importantes du serveur arrivent ici.", "salut"),
+            sep(),
+            line("Ne rate rien", "Prends le rôle **🔔 Annonces** pour être prévenu.", "Mes rôles", url("roles")))
 
     if key == "informations":
-        e = card("🌙 Qui sommes-nous ?",
-                 "**Moonasty** est une guilde soudée qui accueille aussi une communauté ouverte à tous. "
-                 "On aime jouer ensemble et s'entraider.\n" + LINE, C.GLACIER)
-        e.add_field(name="🗺️ Les espaces du serveur", inline=False, value=ansi(
-            ("blanc", "📜 ACCUEIL       › visiteurs et membres"),
-            ("bleu", "💬 COMMUNAUTÉ    › visiteurs et membres"),
-            ("bleu", "🎉 ÉVÉNEMENTS    › ouvert quand il y en a"),
-            ("bleu", "🎫 SUPPORT       › visiteurs et membres"),
-            ("bleu", "🎙️ VOCAL         › visiteurs et membres"),
-            ("jaune", "⚔️ LA GUILDE     › membres de la guilde"),
-            ("gris", "🛡️ STAFF         › équipe du serveur")))
-        e.add_field(name="👥 Les rôles", inline=False, value=ansi(
-            ("jaune", "👑 Fondateur        › dirige la guilde"),
-            ("jaune", "⚙️ Administrateur   › gère le serveur"),
-            ("cyan", "🔨 Modérateur       › fait respecter les règles"),
-            ("cyan", "🎫 Support          › répond aux tickets"),
-            ("bleu", "💎 VIP · ⭐ Booster  › nos soutiens"),
-            ("bleu", "👤 Membre           › membre de la guilde"),
-            ("bleu", "🤝 Allié            › ami d'une guilde alliée"),
-            ("blanc", "🌍 Visiteur         › membre de la communauté")))
-        e.add_field(name="🎖️ Les grades de la guilde", inline=False,
-                    value=" · ".join(n for n, _c in C.GRADES.values()) + "\nIls suivent ton grade en jeu, grâce au "
-                          "pseudo que tu donnes dans ta candidature.")
-        e.add_field(name="📈 Les niveaux", inline=False,
-                    value="Gagne de l'XP en discutant et en vocal pour monter de niveau.\n"
-                          f"Ton niveau : `/niveau` dans {m('commandes')}")
-        return "informations", [e]
+        return Panel(
+            C.MOON_BLUE,
+            head("Qui sommes-nous ?", "**Moonasty** est une guilde soudée, avec une communauté ouverte à tous autour. "
+                                      "On aime jouer ensemble et s'entraider."),
+            sep(),
+            "## Les espaces\n"
+            "**📜 ACCUEIL**, **💬 COMMUNAUTÉ**, **🎫 SUPPORT** et **🎙️ VOCAL** sont ouverts à tous.\n"
+            "**🎉 ÉVÉNEMENTS** s'affiche quand il y en a.\n"
+            "**⚔️ LA GUILDE** est réservé aux membres de la guilde.",
+            "## Les rôles\n"
+            "### L'équipe\n"
+            "**👑 Fondateur** dirige la guilde\n**⚙️ Administrateur** gère le serveur\n"
+            "**🔨 Modérateur** fait respecter les règles\n**🎫 Support** répond aux tickets\n"
+            "### La communauté\n"
+            "**👤 Membre** fait partie de la guilde\n**🤝 Allié** vient d'une guilde amie\n"
+            "**🌍 Visiteur** fait partie de la communauté\n**💎 VIP** et **⭐ Booster** nous soutiennent",
+            sep(),
+            "## Les grades de la guilde\n" + " · ".join(n for n, _c in C.GRADES.values())
+            + "\n-# Ils suivent ton grade en jeu, grâce au pseudo de ta candidature.",
+            line("Les niveaux", "Tu gagnes de l'XP en discutant et en vocal. Tape `/niveau` pour voir où tu en es.",
+                 "Commandes", url("commandes")),
+            banner="informations")
 
     if key == "roles":
-        e = card("🎭 Personnalise ton profil",
-                 "Clique sur les boutons ci-dessous pour **ajouter** un rôle. Clique à nouveau pour le **retirer**.\n"
-                 "Les rôles sont visibles sur ton profil et servent à recevoir les bons pings.", C.MINT)
-        return "roles", [e]
+        groups = list(C.SELF_ROLES.values())
+        rows = x.controls("roles")
+        body = []
+        for spec, row in zip(groups, rows):
+            body += [sep(), f"## {spec['title'].split(' ', 1)[1]}\n{spec['description']}\n" + "\n".join(
+                f"**{name}** : {desc}" for name, _e, _c, _m, desc in spec["roles"]), row]
+        return Panel(C.MINT, head("Personnalise ton profil", "Clique pour **ajouter** un rôle, clique encore pour le "
+                                                            "**retirer**."), *body, banner="roles")
 
     if key == "faq":
-        e = card("❓ Questions fréquentes", None, C.MOON_GOLD)
-        qa = [
-            ("Comment rejoindre la guilde ?",
-             f"Clique sur **Postuler** dans {m('candidature')}. Le staff te répond en message privé."),
-            ("Je ne suis pas dans la guilde, je peux rester ?",
-             "Bien sûr ! En tant que **🌍 Visiteur**, tu as accès à toute la partie communautaire."),
-            ("Comment avoir mon grade de la guilde ?",
-             "Il se met tout seul grâce au pseudo en jeu de ta candidature. Tu étais déjà membre ? Enregistre ton pseudo "
-             "avec `/profil`, le staff le valide."),
-            ("Où sont les événements et les giveaways ?",
-             "Leurs salons s'affichent seulement quand il y en a."),
-            ("Mon message a été supprimé, pourquoi ?",
-             "La modération automatique a détecté un spam, un lien interdit ou un mot interdit. "
-             "Tu as reçu le détail en message privé."),
-            ("Comment contacter le staff ?",
-             f"Ouvre un ticket dans {m('ticket_panel')} : c'est privé et plus rapide qu'un message privé."),
-            ("Comment monter de niveau ?",
-             "Discute et passe du temps en vocal avec d'autres membres. Tape `/niveau` pour voir ta progression."),
-            ("Je veux être mentionné quand je passe un niveau",
-             "C'est désactivé au départ. Tape `/option` pour l'activer ou le couper quand tu veux."),
-        ]
-        for q, a in qa:
-            e.add_field(name=f"🔹 {q}", value=a, inline=False)
-        return "faq", [e]
+        return Panel(
+            C.GLACIER,
+            head("Questions fréquentes", "Ta réponse est sûrement ici. Sinon, le staff te répond en ticket."),
+            sep(),
+            "## La guilde",
+            line("Comment rejoindre la guilde ?", "Remplis le formulaire. Le staff te répond en message privé.",
+                 "Postuler", url("candidature")),
+            "### Je ne suis pas dans la guilde, je peux rester ?\n"
+            "Bien sûr ! En tant que **🌍 Visiteur**, tu as accès à toute la partie communautaire.\n"
+            "### Comment avoir mon grade de la guilde ?\n"
+            "Il se met tout seul grâce au pseudo en jeu de ta candidature. Tu étais déjà membre ? Enregistre ton "
+            "pseudo avec `/profil`, le staff le valide.",
+            sep(),
+            "## Le serveur\n"
+            "### Où sont les événements et les giveaways ?\n"
+            "Leurs salons s'affichent seulement quand il y en a.\n"
+            "### Comment monter de niveau ?\n"
+            "Discute et passe du temps en vocal. `/niveau` montre ta progression.\n"
+            "### Être mentionné quand je passe un niveau\n"
+            "C'est désactivé au départ. Tape `/option` pour l'activer ou le couper.",
+            sep(),
+            "## Un souci\n"
+            "### Mon message a été supprimé, pourquoi ?\n"
+            "La modération automatique a vu un spam, un lien interdit ou un mot interdit. Tu as reçu le détail en "
+            "message privé.",
+            line("Comment contacter le staff ?", "Ouvre un ticket : c'est privé, et plus rapide qu'un message privé.",
+                 "Ouvrir un ticket", url("ticket_panel")),
+            banner="faq")
 
     if key == "candidature":
-        e = card("📝 Rejoindre la guilde Moonasty",
-                 "Tu veux faire partie de l'aventure ? Remplis le formulaire, le staff étudie chaque candidature "
-                 "avec attention.\n" + LINE, C.LANTERN)
-        e.add_field(name="🧭 Comment ça se passe", inline=False, value=ansi(
-            ("jaune", "1 › Clique sur « Postuler » et remplis le formulaire"),
-            ("bleu", "2 › Le staff étudie ta candidature"),
-            ("cyan", "3 › Réponse en message privé + rôle 👤 Membre")))
-        e.add_field(name="✅ Ce qu'on attend", inline=False,
-                    value="• De la **bonne humeur** et du **respect**\n• Un minimum d'**activité**\n"
-                          "• L'envie de **jouer en équipe**")
-        e.add_field(name="🎮 Ton pseudo en jeu est obligatoire", inline=False,
-                    value="Écris-le exactement comme sur VikingCraft : le bot le vérifie et te donne ton grade.")
-        e.add_field(name="💡 Astuce", inline=False,
-                    value="Autorise les messages privés du serveur pour recevoir la réponse.")
-        return "candidature", [e]
+        return Panel(
+            C.MOON_GOLD,
+            head("Rejoins la guilde", "Tu veux faire partie de l'aventure ? Le staff lit chaque candidature avec "
+                                      "attention."),
+            sep(),
+            "## Comment ça se passe\n"
+            "1. Clique sur **Postuler** et remplis le formulaire, en 2 minutes\n"
+            "2. Le staff étudie ta candidature\n"
+            "3. Tu reçois la réponse en message privé, et le rôle **👤 Membre** si c'est oui",
+            "## Ce qu'on attend de toi\n"
+            "De la **bonne humeur**, du **respect**, un peu d'**activité** et l'envie de **jouer en équipe**.",
+            sep(),
+            "### Ton pseudo en jeu est obligatoire\n"
+            "Écris-le exactement comme sur VikingCraft : le bot le vérifie et te donne ton grade.",
+            *x.controls("candidature"),
+            "-# Autorise les messages privés du serveur pour recevoir la réponse. Une seule candidature à la fois.",
+            banner="candidature")
 
     # ------------------------------------------------------------ COMMUNAUTÉ
     if key == "general":
-        return None, [card("💬 Discussion générale",
-                           "Le salon principal de la communauté. Parle de tout, dans la bonne humeur 😄\n"
-                           f"Pour une question au staff, ouvre un ticket dans {m('ticket_panel')}.", C.COLOR)]
+        return Panel(C.MOON_BLUE, head("Discussion générale", "Parle de tout, dans la bonne humeur.\n" + help_line,
+                                       "salut"))
     if key == "commandes":
-        e = card("🤖 Commandes des bots", "Utilise les commandes ici pour ne pas encombrer les autres salons.",
-                 C.COLOR_INFO)
-        e.add_field(name="📈 Niveaux", value="`/niveau` · `/classement` · `/option`", inline=True)
-        e.add_field(name="📇 Profils", value="`/profil` · `/membre` · `/annuaire`", inline=True)
-        e.add_field(name="ℹ️ Infos", value="`/infos-serveur` · `/infos-membre` · `/avatar`", inline=True)
-        e.add_field(name="🚨 Signaler", value="`/signaler` ou clic droit → Applications", inline=True)
-        e.add_field(name="📖 Tout voir", value="`/aide`", inline=True)
-        return None, [e]
+        return Panel(
+            C.LAVENDER,
+            head("Commandes des bots", "Tape-les ici pour laisser les autres salons tranquilles.", "salut"),
+            sep(),
+            "### Niveaux\n`/niveau` `/classement` `/option`\n"
+            "### Profils\n`/profil` `/membre` `/annuaire`\n"
+            "### Infos\n`/infos-serveur` `/infos-membre` `/avatar`\n"
+            "### Signaler un problème\n`/signaler`, ou clic droit sur un message puis **Applications**",
+            "-# `/aide` montre toutes les commandes.")
 
     # ------------------------------------------------------------ LA GUILDE
     if key == "annonces_guilde":
-        e = card("⚔️ Bienvenue dans l'espace de la guilde",
-                 "Ces salons sont **réservés aux membres de Moonasty**. Les annonces internes de la guilde "
-                 "arrivent ici.\n" + LINE, C.MOON_GOLD)
-        e.add_field(name="🗂️ Les salons de la guilde", inline=False, value=(
-            f"{m('discussion_guilde')} · le QG des membres\n{m('discussion_alliance')} · avec nos alliés\n"
-            f"{m('vocal_guilde')} · vocal de la guilde"))
-        e.add_field(name="🎖️ Ton grade", inline=False,
-                    value="Il suit ton grade en jeu. S'il manque, enregistre ton pseudo avec `/profil` : le staff le valide.")
-        e.add_field(name="🤫 Discrétion", inline=False,
-                    value="Ce qui se dit dans la guilde reste dans la guilde.")
-        return "guilde", [e]
+        return Panel(
+            C.MOON_GOLD,
+            head("L'espace de la guilde", "Ces salons sont **réservés aux membres de Moonasty**. Les annonces internes "
+                                          "arrivent ici."),
+            sep(),
+            line("Le QG des membres", "Pour s'organiser et discuter entre nous.", "Discussion", url("discussion_guilde")),
+            line("Nos alliés", "Le salon commun avec les guildes amies.", "Alliance", url("discussion_alliance")),
+            line("Le vocal de la guilde", "Pour jouer ensemble.", "Vocal", url("vocal_guilde")),
+            sep(),
+            "### Ton grade\nIl suit ton grade en jeu. S'il manque, enregistre ton pseudo avec `/profil` : le staff le "
+            "valide.",
+            "-# Ce qui se dit dans la guilde reste dans la guilde.",
+            banner="guilde")
     if key == "discussion_guilde":
-        return None, [card("💬 Le QG de la guilde", "Discussions entre membres de Moonasty.", C.MOON_GOLD)]
+        return Panel(C.MOON_GOLD, head("Le QG de la guilde", "Les discussions entre membres de Moonasty.", "lanterne"))
     if key == "discussion_alliance":
-        return None, [card("🤝 Discussion de l'alliance", "Le salon commun de Moonasty et de ses guildes alliées.",
-                           C.MINT)]
+        return Panel(C.MINT, head("L'alliance", "Le salon commun de Moonasty et de ses guildes alliées.", "salut"))
     if key == "warp_cash":
-        e = card("💸 Warp Cash",
-                 "Espace **réservé aux fondateurs** pour gérer le Warp Cash : les fermes et les shops en "
-                 "libre-service, les stocks, les prix et le site.", C.LANTERN)
-        e.add_field(name="🌐 Le site", value="https://warpcashvk.github.io", inline=False)
-        e.add_field(name="📌 À suivre ici", inline=False,
-                    value="• Réassort des shops et stocks\n• Changements de prix\n• Mises à jour du site\n"
-                          "• Idées de nouvelles zones")
-        e.add_field(name="📉 Veille des prix", inline=False,
-                    value=f"Toutes les {C.MARKET_CHECK_MINUTES} min, MoonyBot compare nos shops au reste du serveur "
-                          "et à l'HDV. Dès qu'un joueur **vend moins cher** ou **rachète plus cher** que nous, "
-                          "une alerte arrive ici. `/market` affiche l'état complet à tout moment.")
-        return None, [e]
+        return Panel(
+            C.LANTERN,
+            head("Warp Cash", "L'espace des fondateurs pour gérer les fermes, les shops, les stocks, les prix et le "
+                              "site."),
+            sep(),
+            line("Le site", "Ce que voient les joueurs : prix, zones, guide.", "Ouvrir le site", SITE),
+            "### La veille des prix\n"
+            f"Toutes les {C.MARKET_CHECK_MINUTES} minutes, MoonyBot compare nos shops au reste du serveur et à l'HDV. "
+            "Une alerte arrive ici dès qu'un joueur **vend moins cher** ou **rachète plus cher** que nous.",
+            "-# `/market` affiche l'état complet à tout moment.",
+            banner="warp_cash")
 
     # ------------------------------------------------------------ ÉVÉNEMENTS
     if key == "evenements":
-        e = card("🎉 Événements",
-                 "Soirées, concours, sondages et animations : tout est annoncé ici.\n\n"
-                 f"🔔 Prends le rôle **📅 Événements** dans {m('roles')} pour être prévenu.", C.LAVENDER)
-        return "evenements", [e]
+        return Panel(
+            C.PINK,
+            head("Événements", "Soirées, concours, sondages et animations : tout est annoncé ici."),
+            sep(),
+            line("Sois prévenu", "Prends le rôle **📅 Événements**.", "Mes rôles", url("roles")),
+            banner="evenements")
     if key == "giveaways":
-        return None, [card("🎁 Giveaways",
-                           "Clique sur **🎉 Participer** sous un giveaway pour tenter ta chance.\n"
-                           f"🔔 Prends le rôle **🎁 Giveaways** dans {m('roles')} pour ne rien rater.", C.LAVENDER)]
+        return Panel(
+            C.PINK,
+            head("Giveaways", "Clique sur **🎉 Participer** sous un giveaway pour tenter ta chance.", "fete"),
+            sep(),
+            line("Sois prévenu", "Prends le rôle **🎁 Giveaways**.", "Mes rôles", url("roles")))
 
     # ------------------------------------------------------------ SUPPORT
+    if key == "ticket_panel":
+        return Panel(
+            C.MOON_BLUE,
+            head("Besoin du staff ?", "Ouvre un ticket : un **salon privé** rien que pour toi et le staff concerné."),
+            sep(),
+            "## Choisis ta demande\n" + "\n".join(
+                f"{emoji} **{label}** · {desc}" for label, emoji, desc, _r, _c in C.TICKET_TYPES.values()),
+            *x.controls("ticket_panel"),
+            f"-# {C.MAX_OPEN_TICKETS} tickets ouverts au maximum. Tu reçois la copie de la conversation à la fermeture.",
+            banner="tickets")
     if key == "tickets_info":
-        e = card("📌 Comment fonctionnent les tickets",
-                 "Un ticket est un **salon privé** entre toi et le staff concerné.\n" + LINE, C.GLACIER)
-        e.add_field(name="🔄 Le déroulement", inline=False, value=ansi(
-            ("bleu", "1 › Choisis une catégorie dans « ouvrir-un-ticket »"),
-            ("bleu", "2 › Un salon privé est créé pour toi"),
-            ("cyan", "3 › Le staff concerné est prévenu"),
-            ("cyan", "4 › Un membre du staff le prend en charge"),
-            ("jaune", "5 › Fermeture : tu reçois la copie de la conversation")))
-        for label, emoji, desc, roles, _c in C.TICKET_TYPES.values():
-            who = ", ".join(C.ROLES[k] for k in roles)
-            e.add_field(name=f"{emoji} {label}", value=f"{desc}\n*Traité par : {who}*", inline=True)
-        return None, [e]
+        who = "\n".join(f"{emoji} **{label}** · {', '.join(C.ROLES[k] for k in roles)}"
+                        for label, emoji, _d, roles, _c in C.TICKET_TYPES.values())
+        return Panel(
+            C.MOON_BLUE,
+            head("Comment marche un ticket", "Un **salon privé** entre toi et le staff concerné.", "lanterne"),
+            sep(),
+            "## Le déroulement\n"
+            "1. Tu choisis ta demande dans le menu\n"
+            "2. Ton salon privé s'ouvre et le staff est prévenu\n"
+            "3. Un membre du staff prend ta demande en charge\n"
+            "4. À la fermeture, tu reçois la copie de la conversation",
+            line("C'est parti", "Explique ta demande dès l'ouverture, tu iras plus vite.", "Ouvrir un ticket",
+                 url("ticket_panel")),
+            sep(),
+            f"## Qui te répond\n{who}")
 
     # ------------------------------------------------------------ STAFF
     if key == "rapports":
-        e = card("🛡️ Rapports de modération",
-                 "La **sécurité** du serveur et la vie des membres arrivent ici. Le bot écrit, le staff lit.\n" + LINE,
-                 C.COLOR_BAD)
-        e.add_field(name="🎨 Code couleur", inline=False, value=ansi(
-            ("rouge", "Rouge   › message supprimé automatiquement + mute"),
-            ("jaune", "Jaune   › avertissement ou timeout du staff"),
-            ("rose", "Violet  › expulsion, bannissement, rôles modifiés"),
-            ("vert", "Vert    › arrivée, sanction levée, alerte terminée")))
-        e.add_field(name="👥 Arrivées et départs", inline=False,
-                    value="Arrivées, départs, règlement accepté, candidatures, rôles et pseudos.\n"
-                          "Les pseudos en jeu à valider aussi : `/grade voir`.")
-        e.add_field(name="🤖 Échelle des mutes automatiques", value=_mute_ladder(), inline=False)
-        return None, [e]
+        return Panel(
+            C.STEEL,
+            head("Rapports de modération", "La sécurité du serveur et la vie des membres. Le bot écrit, le staff lit."),
+            sep(),
+            "## Les couleurs\n"
+            "- **Rouge** : message supprimé automatiquement, et membre rendu muet\n"
+            "- **Jaune ou orange** : avertissement ou timeout du staff\n"
+            "- **Violet** : expulsion, bannissement, rôles modifiés\n"
+            "- **Vert** : arrivée, sanction levée, alerte terminée",
+            "## Ce qui arrive ici\nArrivées, départs, règlement accepté, candidatures, rôles et pseudos.\n"
+            "-# Les pseudos en jeu à valider aussi : `/grade voir`.",
+            sep(),
+            "## Mutes automatiques\n" + _mute_ladder(),
+            banner="staff")
     if key == "historique":
-        return None, [card("🕓 Historique des messages",
-                           "Les messages **modifiés** (avant → après) et **supprimés** par leurs auteurs. "
-                           "Utile pour vérifier un signalement.\nLes suppressions automatiques sont dans "
-                           f"{m('rapports')}.", C.COLOR_GREY)]
+        return Panel(C.STEEL, head("Historique des messages",
+                                   "Les messages **modifiés** et **supprimés** par leurs auteurs, pour vérifier un "
+                                   f"signalement.\n-# Les suppressions automatiques sont dans {m('rapports')}."))
     if key == "archives_tickets":
-        return None, [card("🗂️ Archives des tickets",
-                           "Chaque ticket ouvert et fermé, avec la **copie complète** de la conversation "
-                           "(fichier à ouvrir dans le navigateur).", C.GLACIER)]
+        return Panel(C.STEEL, head("Archives des tickets", "Chaque ticket ouvert et fermé, avec la **copie complète** de "
+                                                          "la conversation.\n-# Le fichier s'ouvre dans le navigateur."))
     if key == "candidatures_staff":
-        return None, [card("📥 Candidatures", "Les nouvelles candidatures arrivent ici avec deux boutons :\n"
-                                              "✅ **Accepter** donne le rôle 👤 Membre · ❌ **Refuser** demande une "
-                                              "raison envoyée au candidat.", C.LANTERN)]
+        return Panel(C.MOON_GOLD, head("Candidatures", "Les nouvelles candidatures arrivent ici."), sep(),
+                     "**✅ Accepter** donne le rôle 👤 Membre.\n"
+                     "**❌ Refuser** demande une raison, envoyée au candidat.")
     if key == "signalements":
-        return None, [card("🚨 Signalements", "Les signalements des membres. Clique sur **🙋 Prendre en charge** "
-                                              "puis **✅ Classer** une fois traité.", C.COLOR_BAD)]
+        return Panel(C.ROSE, head("Signalements", "Les signalements des membres.\nClique sur **🙋 Prendre en charge**, "
+                                                  "puis **✅ Classer** une fois traité.", "alerte"))
     if key == "statistiques":
-        return None, [card("📊 Statistiques", "Tape `/stats` pour voir l'activité du serveur. "
-                                              "Elle est aussi sur le tableau de bord.", C.COLOR_INFO)]
+        return Panel(C.STEEL, head("Statistiques", "Tape `/stats` pour voir l'activité du serveur.\n"
+                                                  "-# Elle est aussi sur le tableau de bord."))
 
     # ------------------------------------------------------------ FONDATEURS
     if key == "fondateurs":
-        return None, [card("👑 Espace fondateurs", "Discussions privées entre fondateurs.\n"
-                                                  "`/events show` et `/events hide` affichent ou cachent les "
-                                                  "salons événements et giveaways.", C.MOON_GOLD)]
+        return Panel(C.MOON_GOLD, head("L'espace des fondateurs", "Les discussions privées, et le rapport de chaque mise "
+                                                                 "à jour du bot.", "lanterne"), sep(),
+                     "### Événements et giveaways\n`/events show` affiche leurs salons, `/events hide` les cache.")
     if key == "decisions":
-        return None, [card("⚖️ Décisions", "Les décisions importantes, pour en garder une trace.", C.MOON_GOLD)]
+        return Panel(C.MOON_GOLD, head("Décisions", "Les décisions importantes, pour en garder une trace."))
     return None

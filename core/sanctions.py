@@ -34,10 +34,11 @@ async def log_sanction(guild, action, target, mod, reason, duration: int | None 
 
 async def notify(target, action, guild, reason, duration=None):
     title, color = ACTION_STYLE.get(action, (action, config.COLOR))
-    e = card(f"{title} · {guild.name}", f"**Raison :** {reason or 'Aucune raison donnée'}", color)
-    if duration:
-        e.add_field(name="⏱️ Durée", value=fmt_duration(duration))
-    e.add_field(name="❓ Une contestation ?", value="Ouvre un ticket sur le serveur.", inline=False)
+    title = title.split(" ", 1)[-1] + (f" · {fmt_duration(duration)}" if duration else "")
+    good = color == config.MINT
+    e = card(title, f"**Raison :** {reason or 'Aucune raison donnée'}"
+             + ("" if good else "\n-# Pas d'accord ? Ouvre un ticket sur le serveur."),
+             color, pose="salut" if good else "alerte", over=f"Modération · {guild.name}")
     await safe_dm(target, embed=e)
 
 

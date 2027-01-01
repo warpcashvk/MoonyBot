@@ -12,9 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 LOG_DIR = BASE_DIR / "logs"
 BACKUP_DIR = DATA_DIR / "sauvegardes"
-BANNER_DIR = DATA_DIR / "bannieres"
 ARCHIVE_DIR = DATA_DIR / "transcripts"
-for _d in (DATA_DIR, LOG_DIR, BACKUP_DIR, BANNER_DIR, ARCHIVE_DIR):
+for _d in (DATA_DIR, LOG_DIR, BACKUP_DIR, ARCHIVE_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 load_dotenv(BASE_DIR / ".env")
@@ -31,9 +30,8 @@ DASH_SESSION_HOURS = 8
 TIMEZONE = "Europe/Paris"
 SERVER_NAME = "Moonasty"
 
-# Changer ce numéro efface les anciens messages du bot (présentations, panneaux)
-# dans les salons publics et les republie au prochain démarrage.
-LAYOUT_VERSION = 3
+# Version des bannières : assets/bannieres/<nom>-v<numéro>.png
+LAYOUT_VERSION = 4
 
 # ---------------------------------------------------------------- couleurs
 # Palette tirée des logos de Moonasty et de MoonyBot : ciel de nuit, lueur bleu glacier,
@@ -46,7 +44,8 @@ MOON_GOLD = 0xF2D49B   # pleine lune
 LANTERN = 0xF2A33A     # lanternes des maisons
 MINT = 0x7FD1AE        # herbe au clair de lune
 ROSE = 0xE8606A        # alerte
-LAVENDER = 0x8F86E8    # violet nuit
+LAVENDER = 0x8F86E8    # violet nuit : niveaux
+PINK = 0xF58CC6        # rose du préfixe en jeu : événements et giveaways
 STEEL = 0x6B7594       # bleu-gris
 
 COLOR = MOON_BLUE

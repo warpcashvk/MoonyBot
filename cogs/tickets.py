@@ -10,8 +10,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from core import config
-from core.utils import category, channel, now, role, safe_dm, send_log, staff_level
-from core.visuals import LINE, ansi, card, log_card
+from core.utils import category, now, role, safe_dm, send_log, staff_level
+from core.visuals import card, log_card, plain
 
 log = logging.getLogger("moonybot.tickets")
 
@@ -33,9 +33,9 @@ def can_handle(member: discord.Member, key: str) -> bool:
 
 
 STATUS = {
-    "ouvert": ("jaune", "🟡 EN ATTENTE · un membre du staff arrive"),
-    "pris en charge": ("vert", "🟢 PRIS EN CHARGE"),
-    "fermé": ("rouge", "🔴 FERMÉ"),
+    "ouvert": "En attente, un membre du staff arrive",
+    "pris en charge": "Pris en charge",
+    "fermé": "Fermé",
 }
 
 
@@ -91,39 +91,20 @@ class Tickets(commands.Cog):
         self.bot = bot
         bot.add_view(TicketPanel(self))
         bot.add_view(TicketControls(self))
-
-    async def ensure_panels(self, guild):
-        from cogs.structure import post_block
-        e = card("🎫 Besoin du staff ? Ouvre un ticket",
-                 "Choisis la catégorie qui correspond à ta demande dans le menu ci-dessous. "
-                 "Un **salon privé** sera créé rien que pour toi et le staff concerné.\n" + LINE, config.GLACIER)
-        for label, emoji, desc, _r, _c in config.TICKET_TYPES.values():
-            e.add_field(name=f"{emoji} {label}", value=desc, inline=True)
-        e.add_field(name="⏱️ Bon à savoir", inline=False, value=ansi(
-            ("cyan", f"• {config.MAX_OPEN_TICKETS} tickets ouverts maximum par personne"),
-            ("cyan", "• Explique ta demande dès l'ouverture"),
-            ("vert", "• Tu reçois la copie de la conversation à la fermeture")))
-        await post_block(self.bot, "panel:tickets", channel(guild, "ticket_panel"), [e], TicketPanel(self),
-                         banner="tickets")
+        bot.controls["ticket_panel"] = lambda guild: [TicketPanel(self)]
 
     async def get_ticket(self, channel_id):
         return await self.bot.db.fetchone("SELECT * FROM tickets WHERE channel_id=? AND status!='fermé'", channel_id)
 
     def ticket_embed(self, t, member_mention: str):
-        label, emoji, desc, roles, color = ttype(t["type"])
-        e = card(f"{emoji} {label} · ticket n°{t['id']:04d}",
-                 f"Bonjour {member_mention} 👋\nExplique ta demande en détail ici : le staff va te répondre "
-                 "au plus vite.\n" + LINE, color)
-        e.add_field(name="👤 Ouvert par", value=member_mention, inline=True)
-        e.add_field(name="📅 Ouvert", value=f"<t:{t['created_at']}:R>", inline=True)
-        e.add_field(name="🛡️ Traité par", value=", ".join(config.ROLES[k] for k in roles), inline=True)
-        status = t["status"] if t["status"] in STATUS else "ouvert"
-        value = ansi(STATUS[status])
-        if t["claimed_by"]:
-            value += f"Par <@{t['claimed_by']}>"
-        e.add_field(name="📌 Statut", value=value, inline=False)
-        e.add_field(name="💡 Pour aller plus vite", value="Ajoute des captures d'écran, des pseudos, des dates…",
-                    inline=False)
+        label, _emoji, _desc, roles, color = ttype(t["type"])
+        status = STATUS.get(t["status"], STATUS["ouvert"]) + (f" par <@{t['claimed_by']}>" if t["claimed_by"] else "")
+        e = card(label, f"Bonjour {member_mention}, explique ta demande en détail ici.\nAjoute des captures d'écran, des "
+                        f"pseudos ou des dates : le staff ira plus vite.\n### {status}", color,
+                 pose="lanterne", over=f"Ticket n°{t['id']:04d}")
+        e.add_field(name="Ouvert par", value=member_mention)
+        e.add_field(name="Ouvert", value=f"<t:{t['created_at']}:R>")
+        e.add_field(name="Traité par", value=", ".join(config.ROLES[k] for k in roles))
         return e
 
     async def open_ticket(self, interaction: discord.Interaction, key: str):
@@ -136,7 +117,7 @@ class Tickets(commands.Cog):
         if row["n"] >= config.MAX_OPEN_TICKETS:
             return await interaction.response.send_message(embed=card(
                 "📂 Trop de tickets ouverts", f"Tu as déjà {row['n']} ticket(s) ouvert(s). Ferme-en un avant "
-                                             "d'en ouvrir un nouveau.", config.COLOR_WARN), ephemeral=True)
+                                             "d'en ouvrir un nouveau.", config.COLOR_WARN, pose="lanterne"), ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
         label, emoji, _d, _r, color = ttype(key)
         tid = await self.bot.db.execute("INSERT INTO tickets(user_id, type, created_at) VALUES(?,?,?)",
@@ -191,7 +172,7 @@ class Tickets(commands.Cog):
             return False
         t = await self.bot.db.fetchone("SELECT * FROM tickets WHERE id=?", t["id"])
         await ch.send(embed=card("🙋 Ticket pris en charge", f"{member.mention} s'occupe de ta demande.",
-                                 config.COLOR_OK))
+                                 config.COLOR_OK, pose="salut"))
         await self._refresh_header(ch, t)
         return True
 
@@ -229,7 +210,7 @@ class Tickets(commands.Cog):
         if isinstance(owner, discord.Member):
             await safe_dm(owner, embed=card(f"🔒 Ton ticket « {label} » est fermé",
                                             "Merci d'avoir contacté le staff de Moonasty ! Voici la copie de la "
-                                            "conversation.", color),
+                                            "conversation.", color, pose="dodo"),
                           file=discord.File(io.BytesIO(page.encode()), filename=name))
         await asyncio.sleep(5)
         await ch.delete(reason=f"Ticket fermé par {member}")
@@ -242,9 +223,10 @@ class Tickets(commands.Cog):
             count += 1
             text = html.escape(m.content or "").replace("\n", "<br>")
             for e in m.embeds:
-                if e.title or e.description:
-                    text += f'<div class="embed"><b>{html.escape(e.title or "")}</b><br>' \
-                            f'{html.escape(e.description or "").replace(chr(10), "<br>")}</div>'
+                title, desc = plain(e)
+                if title or desc:
+                    text += f'<div class="embed"><b>{html.escape(title)}</b><br>' \
+                            f'{html.escape(desc).replace(chr(10), "<br>")}</div>'
             for a in m.attachments:
                 text += f'<div><a href="{html.escape(a.url)}">📎 {html.escape(a.filename)}</a></div>'
             bot = ' <span class="tag">BOT</span>' if m.author.bot else ""

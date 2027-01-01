@@ -216,22 +216,17 @@ class Market(commands.Cog):
     def alert_embed(self, guild, i: Issue) -> discord.Embed:
         em = self.emoji(guild, i.material)
         icon = f"{em} " if em else ""
-        if i.kind == "sell":
-            who = "L'**hôtel des ventes**" if i.rival == "HDV" else f"**{i.rival}**"
-            e = card(f"{i.name} · prix battu", f"{icon}{who} vend moins cher que nous.", config.COLOR_BAD)
-            gap = f"−{pct(i.gap)}"
-        else:
-            e = card(f"{i.name} · rachat battu", f"{icon}**{i.rival}** rachète plus cher que nous.", config.LANTERN)
-            gap = f"+{pct(i.gap)}"
+        sell = i.kind == "sell"
+        who = "L'**hôtel des ventes**" if i.rival == "HDV" else f"**{i.rival}**"
+        e = card(i.name, f"{icon}{who} {'vend moins cher' if sell else 'rachète plus cher'} que nous.",
+                 config.LANTERN, pose="cash", over=f"Veille des prix · {'prix' if sell else 'rachat'} battu")
         e.add_field(name="Notre prix", value=f"**{fmt(i.ours)}**")
         e.add_field(name="Son prix", value=f"**{fmt(i.rival_price)}**")
-        e.add_field(name="Écart", value=f"**{gap}**")
-        e.add_field(name="📍 Où", value=i.where)
+        e.add_field(name="Écart", value=f"**{'−' if sell else '+'}{pct(i.gap)}**")
+        e.add_field(name="Où", value=i.where)
         if i.count > 1:
-            e.add_field(name="🏪 Nos shops", value=f"{i.count} shops")
-        if em:
-            e.set_thumbnail(url=em.url)
-        e.set_footer(text="Prix à l'unité • Veille des prix Warp Cash")
+            e.add_field(name="Nos shops", value=f"{i.count} shops")
+        e.set_footer(text="Prix à l'unité")
         e.timestamp = discord.utils.utcnow()
         return e
 
@@ -239,10 +234,7 @@ class Market(commands.Cog):
         em = self.emoji(guild, material)
         text = "Plus personne ne vend moins cher que nous." if kind == "sell" else \
             "Plus personne ne rachète plus cher que nous."
-        e = card(f"{name} · meilleur prix ✅", f"{em or '✅'} {text}", config.COLOR_OK)
-        if em:
-            e.set_thumbnail(url=em.url)
-        e.set_footer(text="Veille des prix Warp Cash")
+        e = card(name, f"{em or '✅'} {text}", config.COLOR_OK, pose="cash", over="Veille des prix · meilleur prix")
         e.timestamp = discord.utils.utcnow()
         return e
 
@@ -357,15 +349,15 @@ class Market(commands.Cog):
         g = interaction.guild
         if not issues:
             return await interaction.followup.send(embed=card(
-                "✅ Tous nos items sont au meilleur prix", f"{compared} items comparés.", config.COLOR_OK),
+                "✅ Tous nos items sont au meilleur prix", f"{compared} items comparés.", config.COLOR_OK, pose="cash"),
                 ephemeral=True)
         lines = []
         for i in issues:
             em = self.emoji(g, i.material) or "•"
             sens = "" if i.kind == "sell" else " (rachat)"
             lines.append(f"{em} **{i.name}**{sens} · {fmt(i.ours)} › {i.rival} {fmt(i.rival_price)}")
-        e = card("📊 Veille des prix", f"**{len(issues)}** items battus sur **{compared}**.\n\n" + "\n".join(lines),
-                 config.COLOR_BAD)
+        e = card(f"{len(issues)} items battus", f"Sur **{compared}** items comparés.\n\n" + "\n".join(lines),
+                 config.LANTERN, pose="cash", over="Veille des prix")
         await interaction.followup.send(embed=e, ephemeral=True)
 
 

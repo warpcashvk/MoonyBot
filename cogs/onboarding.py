@@ -9,7 +9,7 @@ from discord.ext import commands, tasks
 from core import config
 from core.utils import (Refus, channel, fmt_duration, grade_texte, now, propre, role, safe_dm, send_log, staff_level,
                         today)
-from core.visuals import LINE, ansi, card, log_card
+from core.visuals import ansi, card, log_card
 
 log = logging.getLogger("moonybot.onboarding")
 
@@ -53,7 +53,7 @@ class ApplyView(discord.ui.View):
         super().__init__(timeout=None)
         self.cog = cog
 
-    @discord.ui.button(label="Postuler", emoji="📝", style=discord.ButtonStyle.danger, custom_id="apply:open")
+    @discord.ui.button(label="Postuler", emoji="📝", style=discord.ButtonStyle.primary, custom_id="apply:open")
     async def apply(self, interaction: discord.Interaction, _b):
         await self.cog.open_application(interaction)
 
@@ -127,6 +127,9 @@ class Onboarding(commands.Cog):
         bot.add_view(VerifyView(self))
         bot.add_view(ApplyView(self))
         bot.add_view(ReviewView(self))
+        bot.controls["candidature"] = lambda guild: [ApplyView(self)]
+        # Discord fait déjà accepter le règlement quand son filtrage est actif : pas de bouton
+        bot.controls["reglement"] = lambda guild: [] if gate(guild) else [VerifyView(self)]
         self.entering = set()
         self.gate_loop.start()
 
@@ -136,35 +139,6 @@ class Onboarding(commands.Cog):
     @property
     def grades(self):
         return self.bot.get_cog("Grades")
-
-    async def ensure_panels(self, guild):
-        from cogs.structure import post_block
-        if gate(guild):
-            await self.remove_button(guild)     # Discord fait déjà accepter le règlement : plus besoin de bouton
-        else:
-            e = card("✅ Accepter le règlement",
-                     "J'ai lu le règlement et je m'engage à le respecter.\n\n"
-                     "En cliquant, tu deviens **🌍 Visiteur** et tu débloques :\n"
-                     "> 💬 la communauté · 🎙️ les vocaux · 🎫 le support\n\n"
-                     "Tant que tu n'as pas accepté, les autres salons restent cachés.",
-                     config.COLOR_OK)
-            await post_block(self.bot, "panel:verify", channel(guild, "reglement"), [e], VerifyView(self))
-        e = card("👇 Prêt ? Clique sur « Postuler »",
-                 "Le formulaire prend **2 minutes**. Une seule candidature en attente à la fois.", config.LANTERN)
-        await post_block(self.bot, "panel:apply", channel(guild, "candidature"), [e], ApplyView(self))
-
-    async def remove_button(self, guild: discord.Guild):
-        msg_id = await self.bot.db.get_setting("msg:panel:verify")
-        ch = channel(guild, "reglement")
-        if not msg_id or ch is None:
-            return
-        try:
-            await ch.get_partial_message(int(msg_id)).delete()
-        except discord.NotFound:
-            pass                                # déjà supprimé à la main
-        except discord.HTTPException as exc:
-            return log.warning("Bouton du règlement impossible à supprimer : %s", exc)
-        await self.bot.db.execute("DELETE FROM settings WHERE key='msg:panel:verify'")
 
     # -------------------------------------------------------------- vérification
     async def verify(self, interaction: discord.Interaction):
@@ -178,13 +152,12 @@ class Onboarding(commands.Cog):
         problem = await self.let_in(member)
         if problem:
             return await interaction.followup.send(embed=problem, ephemeral=True)
-        e = card("🎉 Bienvenue dans la communauté !",
-                 f"Tu es maintenant **{config.ROLES['nouveau']}**. Les salons de la communauté sont débloqués.\n" + LINE,
-                 config.COLOR_OK)
-        e.add_field(name="🎭 Personnalise ton profil", value=channel(guild, "roles").mention, inline=True)
-        e.add_field(name="💬 Viens discuter", value=channel(guild, "general").mention, inline=True)
-        e.add_field(name="⚔️ Rejoindre la guilde", value=channel(guild, "candidature").mention, inline=True)
-        await interaction.followup.send(embed=e, ephemeral=True)
+        e = card("Bienvenue dans la communauté !",
+                 f"Tu es maintenant **{config.ROLES['nouveau']}** et les salons de la communauté sont ouverts.",
+                 config.COLOR_OK, pose="fete")
+        await interaction.followup.send(embed=e, ephemeral=True, view=links(
+            ("Mes rôles", "🎭", channel(guild, "roles")), ("Discussion", "💬", channel(guild, "general")),
+            ("Postuler", "📝", channel(guild, "candidature"))))
 
     async def let_in(self, member: discord.Member, log_refusal: bool = True) -> discord.Embed | None:
         """Règlement accepté (bouton ou Discord) : donne 🌍 Visiteur. Renvoie le message à afficher si c'est refusé."""
@@ -250,7 +223,8 @@ class Onboarding(commands.Cog):
         else:
             since = None
             await self.bot.db.execute("DELETE FROM settings WHERE key='filtrage_depuis'")
-        await self.ensure_panels(guild)
+        from cogs.structure import post_intro
+        await post_intro(self.bot, guild, "reglement")
         return since
 
     @tasks.loop(minutes=5)
@@ -285,29 +259,25 @@ class Onboarding(commands.Cog):
 
     async def dm_arrival(self, member: discord.Member):
         rules = channel(member.guild, "reglement")
-        e = card(f"🌙 Bienvenue sur {member.guild.name} !",
-                 "❌ **Tu n'as pas encore accepté le règlement.** Pour l'instant, les autres salons sont cachés.\n"
-                 + LINE, config.COLOR)
-        e.add_field(name="📜 1 · Accepte le règlement", inline=False, value=(
-            "Ouvre le serveur et accepte les règles que Discord t'affiche." if gate(member.guild) else
-            f"Va dans {rules.mention if rules else 'le salon du règlement'} et clique sur **J'accepte le règlement**.")
-            + " Tu deviens **🌍 Visiteur**.")
-        e.add_field(name="🎭 2 · Choisis tes rôles", inline=False,
-                    value="Le salon des rôles s'ouvre juste après.")
-        e.add_field(name="⚔️ 3 · Tu es dans la guilde, ou tu veux y entrer ?", inline=False,
-                    value="Envoie ta candidature pour devenir **👤 Membre**.")
+        accept = ("Ouvre le serveur et accepte les règles que Discord t'affiche." if gate(member.guild) else
+                  f"Va dans {rules.mention if rules else 'le salon du règlement'} et clique sur "
+                  "**J'accepte le règlement**.")
+        e = card("Plus qu'une étape", "Tu n'as **pas encore accepté le règlement** : les autres salons sont cachés pour "
+                 f"l'instant.\n### 1. Accepte le règlement\n{accept} Tu deviens **🌍 Visiteur**.\n"
+                 "### 2. Choisis tes rôles\nLe salon des rôles s'ouvre juste après.\n"
+                 "### 3. Rejoins la guilde\nTu en fais déjà partie, ou tu veux y entrer ? Envoie ta candidature pour "
+                 "devenir **👤 Membre**.", config.MOON_GOLD, pose="salut", over=f"Bienvenue chez {member.guild.name}")
         await safe_dm(member, embed=e, view=links(("Lire le règlement", "📜", rules)))
 
     async def dm_accepted(self, member: discord.Member):
         roles, apply = channel(member.guild, "roles"), channel(member.guild, "candidature")
-        e = card("✅ Règlement accepté !", "Tu es maintenant **🌍 Visiteur** : les salons de la communauté sont "
-                                          "ouverts.\n" + LINE, config.COLOR_OK)
+        text = "Tu es maintenant **🌍 Visiteur** : les salons de la communauté sont ouverts."
         if roles:
-            e.add_field(name="🎭 Va chercher tes rôles", value=f"Choisis-les en un clic dans {roles.mention}.",
-                        inline=False)
+            text += f"\n### Choisis tes rôles\nEn un clic, dans {roles.mention}."
         if apply:
-            e.add_field(name="⚔️ Tu es dans la guilde, ou tu veux y entrer ?", inline=False,
-                        value=f"Clique sur **Postuler** dans {apply.mention} pour devenir **👤 Membre**.")
+            text += ("\n### Rejoins la guilde\nTu en fais déjà partie, ou tu veux y entrer ? Clique sur **Postuler** "
+                     f"dans {apply.mention} pour devenir **👤 Membre**.")
+        e = card("C'est bon, tu es dedans !", text, config.COLOR_OK, pose="fete", over="Règlement accepté")
         await safe_dm(member, embed=e, view=links(("Mes rôles", "🎭", roles), ("Candidature", "📝", apply)))
 
     # -------------------------------------------------------------- candidature
@@ -330,7 +300,7 @@ class Onboarding(commands.Cog):
     @staticmethod
     def pending_card() -> discord.Embed:
         return card("⏳ Candidature en cours", "Ta candidature est déjà entre les mains du staff. "
-                                              "Tu auras une réponse en message privé.", config.COLOR_WARN)
+                                              "Tu auras une réponse en message privé.", config.COLOR_WARN, pose="dodo")
 
     async def submit_application(self, interaction: discord.Interaction, data: dict):
         member, guild = interaction.user, interaction.guild
@@ -340,7 +310,7 @@ class Onboarding(commands.Cog):
         except Refus as exc:
             return await interaction.followup.send(embed=card(
                 "🎮 Pseudo à corriger", f"{exc}\n\nTa candidature n'est pas encore envoyée. Tes autres réponses sont "
-                                       "gardées.", config.COLOR_WARN), view=RetryView(self, data), ephemeral=True)
+                                       "gardées.", config.COLOR_WARN, pose="alerte"), view=RetryView(self, data), ephemeral=True)
         if await self.pending(member.id):
             return await interaction.followup.send(embed=self.pending_card(), ephemeral=True)
         data = {**data, "pseudo": pseudo, "grade": grade}
@@ -358,7 +328,8 @@ class Onboarding(commands.Cog):
         await self.bot.db.execute("UPDATE applications SET message_id=? WHERE id=?", msg.id, app_id)
         await interaction.followup.send(embed=card(
             "📨 Candidature envoyée !", "Merci ! Le staff va l'étudier et te répondra **en message privé**.\n"
-                                       "En attendant, profite de la communauté 😉", config.COLOR_OK), ephemeral=True)
+                                       "En attendant, profite de la communauté.", config.COLOR_OK,
+            pose="fete"), ephemeral=True)
         await send_log(guild, "rapports", log_card(f"📝 Candidature n°{app_id} envoyée", config.COLOR_WARN, member,
                                                    f"Pseudo en jeu : **{data['pseudo']}**"))
 
@@ -409,17 +380,17 @@ class Onboarding(commands.Cog):
         """Fait entrer quelqu'un dans la guilde : rôle, message privé, annonce. Renvoie False si le MP a échoué."""
         guild = member.guild
         await member.add_roles(role(guild, "membre"), reason=why)
-        e = card("🎉 Bienvenue dans la guilde Moonasty !",
-                 intro + "Tu es maintenant **👤 Membre** de la guilde.\n" + LINE, config.COLOR_OK)
-        e.add_field(name="⚔️ Ton nouvel espace", value="La catégorie **⚔️ LA GUILDE** est maintenant visible.",
-                    inline=False)
-        e.add_field(name="🎭 Pense à", value="choisir tes rôles.", inline=False)
-        sent = await safe_dm(member, embed=e)
         gch = channel(guild, "discussion_guilde")
+        e = card("Tu es dans la guilde !",
+                 intro + "Tu es maintenant **👤 Membre** de Moonasty. La catégorie **⚔️ LA GUILDE** vient de s'ouvrir pour "
+                 "toi.\n### Pense à tes rôles\nChoisis ton style de jeu et tes horaires, les autres te trouveront plus "
+                 "vite.", config.COLOR_OK, pose="fete", over="Guilde Moonasty")
+        sent = await safe_dm(member, embed=e, view=links(("Y aller", "⚔️", gch),
+                                                         ("Mes rôles", "🎭", channel(guild, "roles"))))
         if gch:
-            w = card("⚔️ Nouveau membre dans la guilde !",
-                     f"Souhaitez la bienvenue à {member.mention} 🎉", config.MOON_GOLD,
-                     thumbnail=member.display_avatar.url)
+            w = card(f"{propre(member.display_name)} rejoint la guilde",
+                     f"Souhaitez la bienvenue à {member.mention} !", config.MOON_GOLD,
+                     thumbnail=member.display_avatar.url, over="Nouveau membre")
             try:
                 await gch.send(content=member.mention, embed=w)
             except discord.HTTPException:
@@ -489,7 +460,8 @@ class Onboarding(commands.Cog):
         elif not await safe_dm(member, embed=card(
                 "📝 Réponse à ta candidature",
                 f"Ta candidature à la guilde **Moonasty** n'a pas été retenue cette fois-ci.\n\n"
-                f"**Raison :** {reason}\n\nTu restes le bienvenu dans la communauté 💙", config.COLOR_BAD)):
+                f"**Raison :** {reason}\n\nTu restes le bienvenu dans la communauté.", config.COLOR_BAD,
+                pose="salut")):
             note = "\n⚠️ Impossible d'envoyer un message privé au candidat."
 
         try:
@@ -529,11 +501,10 @@ class Onboarding(commands.Cog):
             await self.dm_arrival(member)
         ch = channel(member.guild, "bienvenue")
         if ch:
-            e = card(f"🌙 Bienvenue {member.display_name} !",
-                     f"{member.mention} vient d'arriver sur **{member.guild.name}** !\n"
-                     f"Passe par {channel(member.guild, 'roles').mention} pour choisir tes rôles 🎭",
-                     config.COLOR, footer=f"Nous sommes maintenant {member.guild.member_count} membres",
-                     thumbnail=member.display_avatar.url)
+            e = card(f"Bienvenue {propre(member.display_name)} !",
+                     f"{member.mention} vient d'arriver. Passe par {channel(member.guild, 'roles').mention} pour choisir "
+                     f"tes rôles.\n-# Nous sommes maintenant {member.guild.member_count}.",
+                     config.COLOR, thumbnail=member.display_avatar.url)
             await ch.send(embed=e, delete_after=86400)
 
     @commands.Cog.listener()

@@ -1,7 +1,7 @@
 Polices utilisées sur ce site (licence SIL Open Font License 1.1) :
 
 Inter : Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
-Unbounded : Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
+Titan One : Copyright (c) 2011 Rodrigo Fuenzalida (hello@rfuenzalida.com), with Reserved Font Name "Titan One"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

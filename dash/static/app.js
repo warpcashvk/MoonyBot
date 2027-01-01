@@ -189,7 +189,7 @@ const MORE = [["programme", "Les messages prévus"], ["warpcash", "Nos prix et n
 const OVER = { membres: "La guilde", guilde: "La guilde", candidatures: "La guilde", moderation: "Modération", tickets: "Modération", messages: "Messages", programme: "Messages", warpcash: "Gestion", reglages: "Gestion", acces: "Gestion" };
 const allowed = k => { const n = NAV.find(x => x[0] === k); return n && S.me.level >= n[2] ? n : null; };
 const quit = async () => { await raw("POST", "/auth/logout", {}); S.me = null; S.meta = null; S.side = null; loginPage("login"); };
-const medal = cls => h("span", { class: "medal " + (cls || "") }, icon("lune"));
+const medal = cls => h("span", { class: "medal " + (cls || "") });
 const modeBtn = () => h("button", { type: "button", class: "ib mode", title: "Mode clair ou sombre", "aria-label": "Changer de mode, clair ou sombre", onclick: () => THEME.toggle() }, icon("lune", "i-lune"), icon("soleil", "i-soleil"));
 let topEl, mainEl, current = "accueil";
 /* Menu qui s'ouvre sous un bouton de la barre. */

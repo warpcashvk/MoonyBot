@@ -14,11 +14,11 @@ from discord.ext import commands, tasks
 from core import config
 from core.db import DB_PATH
 from core.utils import category, channel, embed, fmt_duration, now, parse_duration, role, send_log, staff_level
-from core.visuals import ansi, card
+from core.visuals import card
 
 log = logging.getLogger("moonybot.utility")
 PARIS = ZoneInfo(config.TIMEZONE)
-GW_COLOR = config.LAVENDER
+GW_COLOR = config.PINK
 
 
 def staff_only(min_key="support"):
@@ -67,13 +67,13 @@ class Utility(commands.Cog):
     @app_commands.command(name="ping", description="Vérifier que le bot répond")
     async def ping(self, interaction: discord.Interaction):
         ms = round(self.bot.latency * 1000)
-        await interaction.response.send_message(embed=card("🏓 Pong !", ansi(("vert", f"Latence : {ms} ms")),
-                                                           config.COLOR_OK), ephemeral=True)
+        await interaction.response.send_message(embed=card("Pong !", f"Je réponds en **{ms} ms**.", config.COLOR_OK,
+                                                           pose="salut"), ephemeral=True)
 
     @app_commands.command(name="aide", description="Liste des commandes de MoonyBot")
     async def help(self, interaction: discord.Interaction):
         e = card("📖 Les commandes de MoonyBot", "Tape `/` dans un salon pour voir les commandes et leurs options.",
-                 config.COLOR)
+                 config.COLOR, pose="salut")
         e.add_field(name="🌙 Pour tout le monde", inline=False, value=(
             "`/niveau` `/classement` · ton niveau et le classement\n"
             "`/option` · être mentionné ou non à chaque niveau\n"
@@ -246,14 +246,14 @@ class Utility(commands.Cog):
     def gw_embed(prize, winners, ends, host, result=None, guild_only=False):
         host_txt = host.mention if hasattr(host, "mention") else f"<@{host}>"
         if result is None:
-            e = card(f"🎁 GIVEAWAY · {prize}", None, GW_COLOR)
-            e.description = ansi(("rose", f"🎁 À gagner : {prize}"), ("jaune", f"🏆 Gagnant(s) : {winners}")) + \
-                f"\n⏰ Fin {f'<t:{ends}:R>'} · <t:{ends}:f>\n🎙️ Organisé par {host_txt}\n\n" \
-                "**Clique sur 🎉 pour participer !** (re-clique pour te retirer)"
-            if guild_only:
-                e.add_field(name="🔒 Condition", value="Réservé aux membres de la guilde")
+            e = card(prize, f"Fin {f'<t:{ends}:R>'}, le <t:{ends}:f>.\n"
+                            f"**{winners}** gagnant{'s' if winners > 1 else ''} · organisé par {host_txt}"
+                            + ("\n**Réservé aux membres de la guilde**" if guild_only else "")
+                            + "\n### Clique sur 🎉 pour participer\n-# Clique encore pour te retirer.",
+                     GW_COLOR, pose="fete", over="Giveaway en cours")
         else:
-            e = card(f"🎁 GIVEAWAY TERMINÉ · {prize}", f"{result}\n\n🎙️ Organisé par {host_txt}", config.COLOR_GREY)
+            e = card(prize, f"{result}\n-# Organisé par {host_txt}", config.COLOR_GREY, over="Giveaway terminé",
+                     pose="dodo")
         return e
 
     async def toggle_entry(self, interaction: discord.Interaction):
@@ -274,7 +274,7 @@ class Utility(commands.Cog):
             e = card("➖ Participation retirée", "Tu ne participes plus à ce giveaway.", config.COLOR_GREY)
         else:
             await self.bot.db.execute("INSERT INTO giveaway_entries VALUES(?,?)", mid, user.id)
-            e = card("🎉 C'est noté !", f"Tu participes au giveaway **{gw['prize']}**. Bonne chance 🍀", GW_COLOR)
+            e = card("🎉 C'est noté !", f"Tu participes au giveaway **{gw['prize']}**. Bonne chance !", GW_COLOR, pose="fete")
         n = (await self.bot.db.fetchone("SELECT COUNT(*) AS n FROM giveaway_entries WHERE message_id=?", mid))["n"]
         await interaction.response.edit_message(view=GiveawayView(self, n))
         await interaction.followup.send(embed=e, ephemeral=True)
@@ -299,8 +299,8 @@ class Utility(commands.Cog):
             msg = None
         if winners:
             word = "🔄 Nouveau tirage !" if reroll else "🎉 Félicitations !"
-            e = card(word, f"{mentions} remporte **{gw['prize']}** !\nContacte <@{gw['host_id']}> pour "
-                           "récupérer ton lot.", GW_COLOR)
+            e = card(word, f"{mentions} remporte **{gw['prize']}** !\nContacte <@{gw['host_id']}> pour récupérer ton "
+                           "lot.", GW_COLOR, pose="fete", over="Giveaway")
             await ch.send(content=mentions, embed=e, reference=msg if msg else None)
         return winners
 

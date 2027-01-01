@@ -11,7 +11,7 @@ from aiohttp import web
 from core import config
 from core.sanctions import add_warn, log_sanction, notify
 from core.utils import (Refus, brut, can_sanction, channel, fmt_duration, now, parse_duration, role, send_log, today)
-from core.visuals import card, log_card
+from core.visuals import card, log_card, plain
 
 from . import messages, settings
 from .auth import dash_level
@@ -146,7 +146,7 @@ async def get_meta(me: Me, request, data):
         "emojis": [{"id": str(e.id), "name": e.name, "animated": e.animated} for e in g.emojis],
         "banners": messages.banner_keys(),
         "colors": [["Bleu Moonasty", config.COLOR], ["Glacier", config.GLACIER], ["Lune dorée", config.MOON_GOLD],
-                   ["Lanterne", config.LANTERN], ["Menthe", config.MINT], ["Rose", config.ROSE],
+                   ["Lanterne", config.LANTERN], ["Menthe", config.MINT], ["Rouge", config.ROSE], ["Rose", config.PINK],
                    ["Lavande", config.LAVENDER], ["Nuit", config.INDIGO], ["Acier", config.STEEL]],
     }
 
@@ -571,7 +571,7 @@ async def ticket_messages(me: Me, request, data):
         out.append({"id": str(m.id), "author": {"name": m.author.display_name, "bot": m.author.bot,
                                                 "avatar": m.author.display_avatar.replace(size=64).url},
                     "content": m.content, "at": int(m.created_at.timestamp()),
-                    "embeds": [{"title": e.title or "", "description": e.description or "",
+                    "embeds": [{"title": plain(e)[0], "description": plain(e)[1],
                                 "color": e.colour.value if e.colour else 0} for e in m.embeds],
                     "files": [{"name": a.filename, "url": a.url,
                                "image": (a.content_type or "").startswith("image/")} for a in m.attachments]})
@@ -677,7 +677,7 @@ async def list_messages(me: Me, request, data):
         if editable(me, m, protected):
             e = m.embeds[0] if m.embeds else None
             out.append({"id": str(m.id), "at": int(m.created_at.timestamp()), "files": len(m.attachments),
-                        "title": ((e and (e.title or e.description)) or m.content or "Image")[:90]})
+                        "title": ((e and (plain(e)[0] or plain(e)[1])) or m.content or "Image")[:90]})
     return {"messages": out}
 
 

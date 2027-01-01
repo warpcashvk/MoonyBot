@@ -58,7 +58,7 @@ class Nouveautes(commands.Cog):
                     blocs.append(f"… et {rang - len(blocs)} changement(s) de plus sur GitHub" if blocs else bloc[:3900])
                     break
                 blocs.append(bloc)
-            e = card("🛠️ Mise à jour de MoonyBot", "\n\n".join(blocs), config.COLOR_INFO)
+            e = card("Mise à jour", "\n\n".join(blocs), config.COLOR, pose="salut", over="MoonyBot")
             e.set_footer(text=f"{rang} changement{'s' if rang > 1 else ''} · version {tous[0]['sha'][:7]}")
             await ch.send(embed=e, silent=True)
             await self.bot.db.set_setting("maj_commit", tous[0]["sha"])

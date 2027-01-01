@@ -4,7 +4,6 @@ Chaque message qui enfreint une règle est supprimé, compté comme une infracti
 et sanctionné par un mute progressif. Un rapport détaillé part dans 🛡️・rapports-modération
 et le membre reçoit l'explication en message privé.
 """
-import asyncio
 import logging
 import re
 import time
@@ -200,19 +199,15 @@ class Security(commands.Cog):
         await send_log(message.guild, "rapports", e)
 
         # explication pour le membre
-        dm = card(f"🛡️ Ton message a été supprimé · {message.guild.name}",
-                  f"**Raison :** {title} · {explanation}", color)
-        dm.add_field(name="💬 Ton message", value=quote(message.content, 500), inline=False)
-        if muted:
-            dm.add_field(name="🔇 Sanction", value=f"Tu es muet pendant **{mute_txt}**.", inline=False)
-        dm.add_field(name="📈 Attention", value=f"C'est ton infraction n°{n}. La prochaine : mute **{next_txt}**.\n"
-                                               f"Le compteur repart à zéro après {config.AUTO_RESET_DAYS} jours "
-                                               "sans infraction.", inline=False)
-        dm.add_field(name="❓ Une erreur ?", value="Ouvre un ticket sur le serveur.", inline=False)
+        dm = card(f"Muet pendant {mute_txt}" if muted else "Message supprimé",
+                  f"Ton message a été supprimé : **{title}**. {explanation}\n{quote(message.content, 500)}\n"
+                  f"### Attention\nC'est ton infraction n°{n}. À la prochaine : muet **{next_txt}**.\n"
+                  f"-# Le compteur repart à zéro après {config.AUTO_RESET_DAYS} jours sans infraction. Une erreur ? Ouvre "
+                  "un ticket sur le serveur.", color, pose="alerte", over=f"Modération · {message.guild.name}")
         await safe_dm(member, embed=dm)
 
-        notice = card(None, f"🛡️ {member.mention}, ton message a été supprimé : **{title}**. "
-                            f"Mute **{mute_txt}**. Détails en message privé.", color)
+        notice = card(None, f"{member.mention}, ton message a été supprimé : **{title}**. "
+                            f"Mute **{mute_txt}**. Détails en message privé.", color, pose="alerte")
         try:
             await ch.send(embed=notice, delete_after=10)
         except discord.HTTPException:
@@ -242,7 +237,7 @@ class Security(commands.Cog):
             await self.bot.db.set_setting("raid_since", int(time.time()))
             await guild.edit(verification_level=discord.VerificationLevel.highest, reason=f"Anti-raid : {reason}")
             admin = role(guild, "admin")
-            e = card("🚨 MODE ANTI-RAID ACTIVÉ", reason, config.COLOR_BAD)
+            e = card("Mode anti-raid activé", reason, config.COLOR_BAD, pose="alerte", over="Alerte")
             e.add_field(name="🔒 Mesures", value=ansi(
                 ("rouge", "• Vérification du serveur au maximum"),
                 ("rouge", "• Bouton du règlement suspendu"),
@@ -253,7 +248,7 @@ class Security(commands.Cog):
             level = int(await self.bot.db.get_setting("raid_level", 2))
             await self.bot.db.set_setting("raid_mode", "0")
             await guild.edit(verification_level=discord.VerificationLevel(level), reason=f"Anti-raid : {reason}")
-            await send_log(guild, "rapports", card("✅ Mode anti-raid désactivé", reason, config.COLOR_OK))
+            await send_log(guild, "rapports", card("Mode anti-raid désactivé", reason, config.COLOR_OK, pose="dodo"))
 
     @tasks.loop(minutes=1)
     async def raid_check(self):

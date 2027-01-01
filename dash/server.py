@@ -19,8 +19,8 @@ log = logging.getLogger("moonybot.dash")
 STATIC = Path(__file__).resolve().parent / "static"
 STATIC_FILES = {"app.js": "text/javascript", "pages.js": "text/javascript", "editor.js": "text/javascript",
                 "icons.js": "text/javascript", "style.css": "text/css",
-                "theme.js": "text/javascript",
-                **{f"{n}.woff2": "font/woff2" for n in ("unbounded", "inter-latin", "inter-latin-ext")}}
+                "theme.js": "text/javascript", "moonybot.png": "image/png",
+                **{f"{n}.woff2": "font/woff2" for n in ("titan-one", "inter-latin", "inter-latin-ext")}}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; "
        "font-src 'self'; form-action 'self'; base-uri 'none'; frame-src 'self'; frame-ancestors 'none'")
 ROUTES = []          # remplie par dash/api.py
@@ -220,7 +220,7 @@ class Dash:
         name = request.path[1:]
         font = name.endswith(".woff2")
         return web.FileResponse(STATIC / name, headers={
-            "Content-Type": STATIC_FILES[name] + ("" if font else "; charset=utf-8"),
+            "Content-Type": STATIC_FILES[name] + ("" if font or name.endswith(".png") else "; charset=utf-8"),
             "Cache-Control": "max-age=604800" if font else "no-cache"})
 
     # -------------------------------------------------------------- connexion

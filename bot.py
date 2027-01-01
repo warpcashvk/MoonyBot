@@ -74,6 +74,7 @@ class MoonyBot(commands.Bot):
         self.db = Database()
         self.guild_obj = discord.Object(id=config.GUILD_ID)
         self.structure_ready = asyncio.Event()
+        self.controls = {}     # salon : fonction(guild) qui donne les vues à placer dans son message (core/texts.py)
         self.restart = False   # mis à True par /restart
 
     async def setup_hook(self):

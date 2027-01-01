@@ -50,15 +50,7 @@ class Roles(commands.Cog):
         self.bot = bot
         for group in config.SELF_ROLES:
             bot.add_view(RoleGroupView(group))
-
-    async def ensure_panels(self, guild):
-        from cogs.structure import post_block
-        ch = channel(guild, "roles")
-        for group, spec in config.SELF_ROLES.items():
-            lines = "\n".join(f"{emoji} **{name.split(' ', 1)[1]}** · {desc}"
-                              for name, emoji, _c, _m, desc in spec["roles"])
-            e = card(spec["title"], f"{spec['description']}\n\n{lines}", spec["color"])
-            await post_block(self.bot, f"panel:roles:{group}", ch, [e], RoleGroupView(group))
+        bot.controls["roles"] = lambda guild: [RoleGroupView(g) for g in config.SELF_ROLES]
 
 
 async def setup(bot):
