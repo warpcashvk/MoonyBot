@@ -99,8 +99,8 @@ def intro(key, m, r):
             ("bleu", "🤝 Allié            › ami d'une guilde alliée"),
             ("blanc", "🌍 Visiteur         › membre de la communauté")))
         e.add_field(name="🎖️ Les grades de la guilde", inline=False,
-                    value=" · ".join(n for n, _c in C.GRADES.values()) + "\nIls suivent ton grade en jeu. Enregistre "
-                          "ton pseudo avec `/profil`, le staff le valide.")
+                    value=" · ".join(n for n, _c in C.GRADES.values()) + "\nIls suivent ton grade en jeu, grâce au "
+                          "pseudo que tu donnes dans ta candidature.")
         e.add_field(name="📈 Les niveaux", inline=False,
                     value="Gagne de l'XP en discutant et en vocal pour monter de niveau.\n"
                           f"Ton niveau : `/niveau` dans {m('commandes')}")
@@ -120,7 +120,8 @@ def intro(key, m, r):
             ("Je ne suis pas dans la guilde, je peux rester ?",
              "Bien sûr ! En tant que **🌍 Visiteur**, tu as accès à toute la partie communautaire."),
             ("Comment avoir mon grade de la guilde ?",
-             "Enregistre ton pseudo en jeu avec `/profil`. Une fois validé par le staff, ton grade se met tout seul."),
+             "Il se met tout seul grâce au pseudo en jeu de ta candidature. Tu étais déjà membre ? Enregistre ton pseudo "
+             "avec `/profil`, le staff le valide."),
             ("Où sont les événements et les giveaways ?",
              "Leurs salons s'affichent seulement quand il y en a."),
             ("Mon message a été supprimé, pourquoi ?",
@@ -148,6 +149,8 @@ def intro(key, m, r):
         e.add_field(name="✅ Ce qu'on attend", inline=False,
                     value="• De la **bonne humeur** et du **respect**\n• Un minimum d'**activité**\n"
                           "• L'envie de **jouer en équipe**")
+        e.add_field(name="🎮 Ton pseudo en jeu est obligatoire", inline=False,
+                    value="Écris-le exactement comme sur VikingCraft : le bot le vérifie et te donne ton grade.")
         e.add_field(name="💡 Astuce", inline=False,
                     value="Autorise les messages privés du serveur pour recevoir la réponse.")
         return "candidature", [e]
@@ -176,8 +179,7 @@ def intro(key, m, r):
             f"{m('discussion_guilde')} · le QG des membres\n{m('discussion_alliance')} · avec nos alliés\n"
             f"{m('vocal_guilde')} · vocal de la guilde"))
         e.add_field(name="🎖️ Ton grade", inline=False,
-                    value="Enregistre ton pseudo en jeu avec `/profil` : une fois validé par le staff, ton grade de la "
-                          "guilde s'affiche ici aussi.")
+                    value="Il suit ton grade en jeu. S'il manque, enregistre ton pseudo avec `/profil` : le staff le valide.")
         e.add_field(name="🤫 Discrétion", inline=False,
                     value="Ce qui se dit dans la guilde reste dans la guilde.")
         return "guilde", [e]

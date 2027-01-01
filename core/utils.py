@@ -61,6 +61,24 @@ def can_sanction(mod: discord.Member, target: discord.Member) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------- pseudos en jeu (cogs/grades.py)
+class Refus(Exception):
+    """Pseudo refusé. Le texte s'affiche tel quel à la personne."""
+
+
+def propre(pseudo: str) -> str:
+    return discord.utils.escape_markdown(pseudo)
+
+
+def brut(texte: str) -> str:
+    """Le même texte sans mise en forme Discord, pour le tableau de bord."""
+    return re.sub(r"\*\*|`|\\(?=[_*~|>])", "", texte).replace("\n", " ")
+
+
+def grade_texte(grade: str | None) -> str:
+    return f"grade **{grade}**" if grade else "pas vu dans la guilde en jeu, son grade arrivera tout seul"
+
+
 _UNITS = {"s": 1, "m": 60, "min": 60, "h": 3600, "j": 86400, "d": 86400, "sem": 604800, "w": 604800}
 
 

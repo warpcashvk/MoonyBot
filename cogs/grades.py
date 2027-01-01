@@ -1,14 +1,15 @@
 """Grades de la guilde en jeu, recopiés en rôles Discord.
 
 L'API VikingCraft donne le grade de chaque joueur de la guilde, mais aucun compte Discord. Le pseudo de /profil est
-déclaré sans preuve : un Modérateur valide donc une fois le lien entre un compte et un pseudo (/grade).
+déclaré sans preuve : le staff valide donc une fois le lien entre un compte et un pseudo, en acceptant une candidature,
+avec /guilde add, avec /grade ou depuis le tableau de bord. Sans ce lien, personne n'entre dans la guilde.
 Ces rôles n'ont aucune permission, et l'accès à LA GUILDE reste géré par le rôle 👤 Membre.
 Si l'API ne répond pas ou donne une liste incomplète, aucun rôle ne bouge.
 """
 import asyncio
 import json
 import logging
-import sqlite3
+import re
 
 import aiohttp
 import discord
@@ -16,7 +17,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from core import config
-from core.utils import embed, now, role, send_log, staff_level
+from core.utils import Refus, embed, grade_texte, now, propre, role, send_log, staff_level
 from core.visuals import log_card
 
 log = logging.getLogger("moonybot.grades")
@@ -38,10 +39,6 @@ def lire(data: dict) -> dict[str, tuple[str, str]]:
 
 def est_chef(member: discord.Member) -> bool:
     return member.id == member.guild.owner_id or role(member.guild, "fondateur") in member.roles
-
-
-def propre(pseudo: str) -> str:
-    return discord.utils.escape_markdown(pseudo)
 
 
 def page(lignes: list[str], limite: int = 1000) -> str:
@@ -76,6 +73,8 @@ class ValiderSelect(discord.ui.Select):
 class Grades(commands.Cog):
     grade = app_commands.Group(name="grade", description="Grades de la guilde en jeu",
                                default_permissions=discord.Permissions(moderate_members=True))
+    guilde = app_commands.Group(name="guilde", description="Gérer la guilde",
+                                default_permissions=discord.Permissions(administrator=True))
 
     def __init__(self, bot):
         self.bot = bot
@@ -149,7 +148,9 @@ class Grades(commands.Cog):
         liens = await self.bot.db.fetchall("SELECT * FROM grade_links")
         pris, lies = {r["pseudo"].lower() for r in liens}, {r["user_id"] for r in liens}
         out = []
-        for r in await self.bot.db.fetchall("SELECT user_id, pseudo FROM profiles WHERE pseudo IS NOT NULL"):
+        for r in await self.bot.db.fetchall("SELECT user_id, pseudo FROM profiles WHERE pseudo IS NOT NULL "
+                                            "AND user_id NOT IN (SELECT user_id FROM applications "
+                                            "WHERE status='en attente')"):
             cle, m = r["pseudo"].strip().lower(), guild.get_member(r["user_id"])
             if m and m.id not in lies and cle in joueurs and cle not in pris:
                 out.append((m, joueurs[cle][0]))
@@ -186,40 +187,93 @@ class Grades(commands.Cog):
         await self.bot.structure_ready.wait()
 
     # -------------------------------------------------------------- commandes
-    async def lier(self, member: discord.Member, pseudo: str, par: discord.Member) -> str:
-        """Valide le lien entre un compte et un pseudo, puis donne le grade. Renvoie le message à afficher."""
-        if member.bot:
-            return "⚠️ Un bot n'a pas de grade."
+    async def chercher(self, pseudo: str) -> tuple[str, str | None]:
+        """(pseudo exact, grade), ou (pseudo exact, None) pour un joueur VikingCraft hors de la guilde."""
+        joueur = (await self.joueurs()).get(pseudo.lower())
+        if joueur:
+            return joueur
+        async with aiohttp.ClientSession(headers=ENTETES, timeout=aiohttp.ClientTimeout(total=20)) as http:
+            async with http.get(f"{config.MARKET_API}/module/playerinfo/players/{pseudo}") as r:
+                if r.status == 404:
+                    raise Refus(f"⚠️ VikingCraft ne connaît aucun joueur **{propre(pseudo)}**. Vérifie l'orthographe.")
+                r.raise_for_status()
+                return (await r.json())["data"]["player"], None
+
+    async def verifier(self, member: discord.Member | None, pseudo: str) -> tuple[str, str | None]:
+        """Contrôle un pseudo sans rien enregistrer. Si VikingCraft ne répond pas, il est gardé tel quel : le grade
+        viendra au prochain passage."""
+        pseudo = pseudo.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", pseudo):
+            raise Refus("⚠️ Il faut le pseudo Minecraft exact : 3 à 16 lettres, chiffres ou _.")
         try:
-            joueurs = await self.joueurs()
+            nom, grade = await self.chercher(pseudo)
         except ERREURS:
-            return INDISPONIBLE
-        joueur = joueurs.get(pseudo.strip().lower())
-        if joueur is None:
-            return f"⚠️ **{propre(pseudo)}** n'est pas dans la guilde sur VikingCraft. Vérifie l'orthographe."
-        nom, grade = joueur
-        if grade == "Chef" and not est_chef(member):
-            return f"⛔ **{propre(nom)}** est le Chef de la guilde : ce pseudo est réservé au Fondateur."
-        try:
-            await self.bot.db.execute(
-                "INSERT INTO grade_links(user_id, pseudo, par, created_at, parti) VALUES(?,?,?,?,0) ON CONFLICT(user_id) "
-                "DO UPDATE SET pseudo=excluded.pseudo, par=excluded.par, created_at=excluded.created_at, parti=0",
-                member.id, nom, par.id, now())
-        except sqlite3.IntegrityError:
-            return f"⚠️ **{propre(nom)}** est déjà lié à un autre compte. Tape d'abord `/grade delier` pour ce compte."
+            nom, grade = pseudo, None
+        uid = member.id if member else 0
+        lien = await self.bot.db.fetchone("SELECT user_id FROM grade_links WHERE pseudo=? AND user_id!=?", nom, uid)
+        if lien and self.bot.guild.get_member(lien["user_id"]):
+            raise Refus(f"⚠️ **{propre(nom)}** est déjà lié à un autre compte Discord. Le staff peut le libérer avec "
+                        "`/grade delier`.")
+        if grade == "Chef" and not (member and est_chef(member)):
+            raise Refus(f"⛔ **{propre(nom)}** est le Chef de la guilde : ce pseudo est réservé au Fondateur.")
+        return nom, grade
+
+    async def relier(self, member: discord.Member, pseudo: str, par: int) -> tuple[str, str | None]:
+        """Enregistre le lien entre un compte et un pseudo, validé par `par`, puis met le grade."""
+        nom, grade = await self.verifier(member, pseudo)
+        await self.bot.db.execute("DELETE FROM grade_links WHERE pseudo=? AND user_id!=?", nom, member.id)
+        await self.bot.db.execute(
+            "INSERT INTO grade_links(user_id, pseudo, par, created_at, parti) VALUES(?,?,?,?,?) ON CONFLICT(user_id) "
+            "DO UPDATE SET pseudo=excluded.pseudo, par=excluded.par, created_at=excluded.created_at, "
+            "parti=excluded.parti", member.id, nom, par, now(), int(grade is None))
         await self.bot.db.execute(
             "INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
             "pseudo=excluded.pseudo, updated_at=excluded.updated_at", member.id, nom, now())
         await send_log(member.guild, "rapports", log_card(
             "🎖️ Pseudo validé", config.COLOR_OK, member,
-            f"{member.mention} est **{propre(nom)}** ({grade}) · validé par {par.mention}"))
+            f"{member.mention} est **{propre(nom)}** · {grade_texte(grade)} · validé par <@{par}>"))
+        await self.rafraichir(member.guild)
+        return nom, grade
+
+    async def rafraichir(self, guild: discord.Guild):
         try:
-            await self.synchro(member.guild)
-        except (*ERREURS, discord.HTTPException):
-            return f"✅ {member.mention} est lié à **{propre(nom)}**. Son grade arrivera au prochain passage."
+            await self.synchro(guild)
+        except (*ERREURS, discord.HTTPException) as exc:
+            log.warning("Grades reportés : %s", type(exc).__name__)
+
+    async def est_lie(self, user_id: int) -> bool:
+        return await self.bot.db.fetchone("SELECT 1 FROM grade_links WHERE user_id=?", user_id) is not None
+
+    async def lier(self, member: discord.Member, pseudo: str, par: discord.Member) -> str:
+        if member.bot:
+            return "⚠️ Un bot n'a pas de grade."
+        try:
+            nom, grade = await self.relier(member, pseudo, par.id)
+        except Refus as exc:
+            return str(exc)
         if not {role(member.guild, "membre"), role(member.guild, "nouveau")} & set(member.roles):
             return f"✅ {member.mention} est lié à **{propre(nom)}**. Son grade arrivera quand le règlement sera accepté."
-        return f"✅ {member.mention} est lié à **{propre(nom)}** · grade **{grade}**"
+        return f"✅ {member.mention} est lié à **{propre(nom)}** · {grade_texte(grade)}"
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before: discord.Member, after: discord.Member):
+        """👤 Membre donné à la main dans Discord : le pseudo manque, le staff est prévenu."""
+        membre = role(after.guild, "membre")
+        if (after.guild.id == config.GUILD_ID and membre in after.roles and membre not in before.roles
+                and not await self.est_lie(after.id)):
+            await send_log(after.guild, "rapports", log_card(
+                "⚠️ Membre sans pseudo en jeu", config.COLOR_WARN, after,
+                f"{after.mention} a reçu le rôle Membre à la main, sans pseudo en jeu. Tape `/guilde add` pour le relier."))
+
+    @guilde.command(name="add", description="Ajouter quelqu'un à la guilde avec son pseudo en jeu")
+    @app_commands.describe(membre="Son compte Discord", pseudo="Son pseudo exact sur VikingCraft")
+    async def cmd_add(self, interaction: discord.Interaction, membre: discord.Member,
+                      pseudo: app_commands.Range[str, 3, 16]):
+        if staff_level(interaction.user) < config.STAFF_LEVELS["admin"]:
+            return await interaction.response.send_message("⛔ Réservé aux Administrateurs et au-dessus.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        _ok, msg = await self.bot.get_cog("Onboarding").add_member(membre, pseudo, interaction.user)
+        await interaction.followup.send(msg, ephemeral=True)
 
     @grade.command(name="lier", description="Valider le pseudo en jeu d'un membre et lui donner son grade")
     @app_commands.describe(membre="Son compte Discord", pseudo="Son pseudo exact sur VikingCraft")

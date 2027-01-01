@@ -7,7 +7,8 @@ import discord
 from discord.ext import commands, tasks
 
 from core import config
-from core.utils import channel, fmt_duration, now, role, safe_dm, send_log, staff_level, today
+from core.utils import (Refus, channel, fmt_duration, grade_texte, now, propre, role, safe_dm, send_log, staff_level,
+                        today)
 from core.visuals import LINE, ansi, card, log_card
 
 log = logging.getLogger("moonybot.onboarding")
@@ -58,7 +59,8 @@ class ApplyView(discord.ui.View):
 
 
 class ApplicationModal(discord.ui.Modal, title="Candidature · guilde Moonasty"):
-    pseudo = discord.ui.TextInput(label="Ton pseudo en jeu", max_length=32)
+    pseudo = discord.ui.TextInput(label="Ton pseudo exact sur VikingCraft", min_length=3, max_length=16,
+                                  placeholder="Obligatoire : il sert à te donner ton grade")
     experience = discord.ui.TextInput(label="Ton expérience de jeu", max_length=200,
                                       placeholder="Depuis quand tu joues, ce que tu aimes faire…")
     dispos = discord.ui.TextInput(label="Tes disponibilités", max_length=200,
@@ -68,15 +70,29 @@ class ApplicationModal(discord.ui.Modal, title="Candidature · guilde Moonasty")
     autre = discord.ui.TextInput(label="Autre chose à ajouter ? (facultatif)", style=discord.TextStyle.paragraph,
                                  required=False, max_length=500)
 
-    def __init__(self, cog):
+    def __init__(self, cog, data: dict | None = None):
         super().__init__()
         self.cog = cog
+        for cle, valeur in (data or {}).items():        # formulaire rouvert : réponses déjà écrites
+            getattr(self, cle).default = valeur
 
     async def on_submit(self, interaction: discord.Interaction):
         await self.cog.submit_application(interaction, {
             "pseudo": self.pseudo.value, "experience": self.experience.value, "dispos": self.dispos.value,
             "motivation": self.motivation.value, "autre": self.autre.value or "",
         })
+
+
+class RetryView(discord.ui.View):
+    """Rouvre le formulaire avec les réponses déjà écrites."""
+
+    def __init__(self, cog, data: dict):
+        super().__init__(timeout=840)
+        self.cog, self.data = cog, data
+
+    @discord.ui.button(label="Corriger mon pseudo", emoji="✏️", style=discord.ButtonStyle.primary)
+    async def retry(self, interaction: discord.Interaction, _b):
+        await interaction.response.send_modal(ApplicationModal(self.cog, self.data))
 
 
 class ReviewView(discord.ui.View):
@@ -116,6 +132,10 @@ class Onboarding(commands.Cog):
 
     def cog_unload(self):
         self.gate_loop.cancel()
+
+    @property
+    def grades(self):
+        return self.bot.get_cog("Grades")
 
     async def ensure_panels(self, guild):
         from cogs.structure import post_block
@@ -196,10 +216,12 @@ class Onboarding(commands.Cog):
                 config.COLOR_WARN if suspect else config.GLACIER, member,
                 f"{member.mention}\nCompte créé {discord.utils.format_dt(member.created_at, 'R')}"))
             # Invité ou ajouté à la guilde avant d'avoir accepté le règlement : il y entre maintenant.
-            if await self.bot.db.change("DELETE FROM settings WHERE key=?", wait_key(member.id)):
+            attendu = await self.bot.db.change("DELETE FROM settings WHERE key=?", wait_key(member.id))
+            if attendu and await self.grades.est_lie(member.id):
                 await self.welcome(member, "Règlement accepté, entrée dans la guilde en attente")
                 await send_log(guild, "rapports", log_card("⚔️ Règlement accepté · devient 👤 Membre", config.COLOR_OK,
                                                            member, f"{member.mention} était attendu dans la guilde"))
+                await self.grades.rafraichir(guild)
             else:
                 await self.dm_accepted(member)
         finally:
@@ -298,17 +320,30 @@ class Onboarding(commands.Cog):
                 embed=card("📜 Une étape avant", f"Accepte d'abord le règlement dans "
                                                 f"{channel(guild, 'reglement').mention}.", config.COLOR_WARN),
                 ephemeral=True)
-        pending = await self.bot.db.fetchone(
-            "SELECT id FROM applications WHERE user_id=? AND status='en attente'", member.id)
-        if pending:
-            return await interaction.response.send_message(
-                embed=card("⏳ Candidature en cours", "Ta candidature est déjà entre les mains du staff. "
-                                                     "Tu auras une réponse en message privé.", config.COLOR_WARN),
-                ephemeral=True)
+        if await self.pending(member.id):
+            return await interaction.response.send_message(embed=self.pending_card(), ephemeral=True)
         await interaction.response.send_modal(ApplicationModal(self))
+
+    async def pending(self, user_id: int):
+        return await self.bot.db.fetchone("SELECT id FROM applications WHERE user_id=? AND status='en attente'", user_id)
+
+    @staticmethod
+    def pending_card() -> discord.Embed:
+        return card("⏳ Candidature en cours", "Ta candidature est déjà entre les mains du staff. "
+                                              "Tu auras une réponse en message privé.", config.COLOR_WARN)
 
     async def submit_application(self, interaction: discord.Interaction, data: dict):
         member, guild = interaction.user, interaction.guild
+        await interaction.response.defer(ephemeral=True)        # VikingCraft peut mettre quelques secondes à répondre
+        try:
+            pseudo, grade = await self.grades.verifier(member, data["pseudo"])
+        except Refus as exc:
+            return await interaction.followup.send(embed=card(
+                "🎮 Pseudo à corriger", f"{exc}\n\nTa candidature n'est pas encore envoyée. Tes autres réponses sont "
+                                       "gardées.", config.COLOR_WARN), view=RetryView(self, data), ephemeral=True)
+        if await self.pending(member.id):
+            return await interaction.followup.send(embed=self.pending_card(), ephemeral=True)
+        data = {**data, "pseudo": pseudo, "grade": grade}
         app_id = await self.bot.db.execute("INSERT INTO applications(user_id, data, created_at) VALUES(?,?,?)",
                                            member.id, json.dumps(data, ensure_ascii=False), now())
         await self.bot.db.execute(
@@ -321,7 +356,7 @@ class Onboarding(commands.Cog):
                             embed=self.application_embed(member, data, app_id), view=ReviewView(self),
                             allowed_mentions=discord.AllowedMentions(roles=True))
         await self.bot.db.execute("UPDATE applications SET message_id=? WHERE id=?", msg.id, app_id)
-        await interaction.response.send_message(embed=card(
+        await interaction.followup.send(embed=card(
             "📨 Candidature envoyée !", "Merci ! Le staff va l'étudier et te répondra **en message privé**.\n"
                                        "En attendant, profite de la communauté 😉", config.COLOR_OK), ephemeral=True)
         await send_log(guild, "rapports", log_card(f"📝 Candidature n°{app_id} envoyée", config.COLOR_WARN, member,
@@ -333,6 +368,10 @@ class Onboarding(commands.Cog):
         e.add_field(name="🎮 Pseudo en jeu", value=f"**{data['pseudo']}**", inline=True)
         e.add_field(name="📅 Compte créé", value=discord.utils.format_dt(member.created_at, "R"), inline=True)
         e.add_field(name="👤 Discord", value=member.mention, inline=True)
+        if "grade" in data:
+            e.add_field(name="🎖️ Sur VikingCraft", inline=False, value=(
+                f"Déjà dans la guilde, grade **{data['grade']}**. Accepte seulement si tu es sûr que c'est lui." if
+                data["grade"] else "Pas vu dans la guilde en jeu. Son grade se mettra quand il y sera."))
         e.add_field(name="🧭 Expérience", value=data["experience"], inline=False)
         e.add_field(name="🕐 Disponibilités", value=data["dispos"], inline=False)
         e.add_field(name="💬 Motivation", value=data["motivation"][:1024], inline=False)
@@ -359,7 +398,8 @@ class Onboarding(commands.Cog):
 
     async def admit(self, member: discord.Member, why: str, intro: str = "") -> bool | None:
         """Comme welcome, mais il faut être Visiteur avant de devenir Membre. Sans règlement accepté, l'entrée est
-        mise en attente (renvoie None) et se fait dès que la personne l'accepte."""
+        mise en attente (renvoie None) et se fait dès que la personne l'accepte. Le pseudo doit déjà être relié
+        (Grades.relier) : il est obligatoire pour entrer."""
         if role(member.guild, "nouveau") not in member.roles:
             await self.bot.db.set_setting(wait_key(member.id), why)
             return None
@@ -373,8 +413,7 @@ class Onboarding(commands.Cog):
                  intro + "Tu es maintenant **👤 Membre** de la guilde.\n" + LINE, config.COLOR_OK)
         e.add_field(name="⚔️ Ton nouvel espace", value="La catégorie **⚔️ LA GUILDE** est maintenant visible.",
                     inline=False)
-        e.add_field(name="🎭 Pense à", value="choisir tes rôles et enregistrer ton pseudo avec `/profil`.",
-                    inline=False)
+        e.add_field(name="🎭 Pense à", value="choisir tes rôles.", inline=False)
         sent = await safe_dm(member, embed=e)
         gch = channel(guild, "discussion_guilde")
         if gch:
@@ -387,9 +426,37 @@ class Onboarding(commands.Cog):
                 log.warning("Annonce d'arrivée impossible pour %s", member.id)
         return sent
 
+    async def add_member(self, member: discord.Member, pseudo: str, par: discord.Member) -> tuple[bool, str]:
+        """/guilde add et tableau de bord : relie le pseudo en jeu, puis fait entrer la personne."""
+        guild, nom_discord = member.guild, propre(member.display_name)
+        if member.bot:
+            return False, "⚠️ Un bot ne peut pas rejoindre la guilde."
+        deja = role(guild, "membre") in member.roles
+        app = None if deja else await self.pending(member.id)
+        if app:                                     # sa candidature est acceptée en même temps
+            return await self.decide(guild, par, app["id"], True, None, pseudo)
+        try:
+            nom, grade = await self.grades.relier(member, pseudo, par.id)
+            suite = f"**{propre(nom)}** · {grade_texte(grade)}"
+            if deja:
+                return True, f"✅ {nom_discord} était déjà dans la guilde. Son pseudo est relié : {suite}."
+            sent = await self.admit(member, f"Ajouté à la guilde par {par}")
+        except Refus as exc:
+            return False, str(exc)
+        except discord.HTTPException as exc:
+            return False, f"Impossible de donner le rôle 👤 Membre : {exc}"
+        await send_log(guild, "rapports", log_card("⚔️ Ajouté à la guilde" + (
+            " · doit accepter le règlement" if sent is None else ""), config.COLOR_OK, member,
+                                                   f"{member.mention} ajouté par {par.mention} · {suite}"))
+        if sent is None:
+            return True, f"⏳ {nom_discord} entrera dans la guilde dès que le règlement sera accepté : {suite}."
+        return True, f"✅ {nom_discord} fait partie de la guilde : {suite}." + (
+            "" if sent else " Son message privé de bienvenue n'a pas pu être envoyé (MP fermés).")
+
     async def decide(self, guild: discord.Guild, reviewer: discord.Member, app_id: int, accepted: bool,
-                     reason: str | None) -> tuple[bool, str]:
-        """Accepte ou refuse une candidature (depuis Discord ou le tableau de bord)."""
+                     reason: str | None, pseudo: str | None = None) -> tuple[bool, str]:
+        """Accepte ou refuse une candidature (depuis Discord ou le tableau de bord). `pseudo` remplace celui de la
+        candidature. Accepter relie le compte au pseudo en jeu : si le pseudo ne va pas, rien n'est accepté."""
         app = await self.bot.db.fetchone("SELECT * FROM applications WHERE id=?", app_id)
         if app is None:
             return False, "Candidature introuvable."
@@ -405,14 +472,19 @@ class Onboarding(commands.Cog):
             note = "\n⚠️ Le candidat a quitté le serveur."
         elif accepted:
             try:
+                data["pseudo"], data["grade"] = await self.grades.relier(member, pseudo or data["pseudo"], reviewer.id)
+                note = f"\n🎮 **{propre(data['pseudo'])}** · {grade_texte(data['grade'])}"
                 sent = await self.admit(member, f"Candidature acceptée par {reviewer}", "Candidature **acceptée** ! ")
                 if sent is None:
-                    note = "\n⏳ Il deviendra 👤 Membre dès qu'il aura accepté le règlement."
+                    note += "\n⏳ Il deviendra 👤 Membre dès qu'il aura accepté le règlement."
                 elif not sent:
-                    note = "\n⚠️ Impossible d'envoyer un message privé au candidat."
-            except discord.HTTPException as exc:
+                    note += "\n⚠️ Impossible d'envoyer un message privé au candidat."
+            except (Refus, discord.HTTPException) as exc:
                 await self.bot.db.execute("UPDATE applications SET status='en attente', reviewer_id=NULL WHERE id=?",
                                           app_id)
+                if isinstance(exc, Refus):
+                    return False, (f"{exc}\nCandidature laissée en attente. Un Administrateur peut l'accepter avec le bon "
+                                   "pseudo : `/guilde add`.")
                 return False, f"Impossible de donner le rôle 👤 Membre : {exc}"
         elif not await safe_dm(member, embed=card(
                 "📝 Réponse à ta candidature",

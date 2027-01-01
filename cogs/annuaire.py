@@ -18,6 +18,10 @@ class Annuaire(commands.Cog):
     @app_commands.describe(pseudo="Ton pseudo en jeu", infos="Une courte présentation (facultatif)")
     async def profile(self, interaction: discord.Interaction, pseudo: app_commands.Range[str, 2, 32],
                       infos: app_commands.Range[str, 0, 300] = None):
+        lien = await self.bot.db.fetchone("SELECT pseudo FROM grade_links WHERE user_id=?", interaction.user.id)
+        if lien and lien["pseudo"].lower() != pseudo.strip().lower():
+            return await interaction.response.send_message(
+                f"🎮 Ton pseudo validé est **{lien['pseudo']}**. Pour le changer, demande au staff.", ephemeral=True)
         await self.bot.db.execute(
             "INSERT INTO profiles(user_id, pseudo, notes, updated_at) VALUES(?,?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET pseudo=excluded.pseudo, "

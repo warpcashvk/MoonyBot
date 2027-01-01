@@ -89,6 +89,7 @@ class Utility(commands.Cog):
                 "`/lock` `/unlock` `/announce` `/giveaway`\n"
                 "`/grade voir` `/grade lier` `/grade delier` · grades de la guilde en jeu"))
             e.add_field(name="👑 Administrateurs", inline=False, value=(
+                "`/guilde add` · ajouter quelqu'un à la guilde avec son pseudo en jeu\n"
                 "`/clear-warnings` `/xp` `/antiraid` `/backup` `/stats`"))
             e.add_field(name="🎟️ Tickets", inline=False, value="`/ticket add` `/ticket remove` `/ticket close`")
         if staff_level(interaction.user) >= config.STAFF_LEVELS["fondateur"]:

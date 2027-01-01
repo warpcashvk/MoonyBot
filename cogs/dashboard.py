@@ -13,7 +13,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from core import config
-from core.utils import now, role, send_log
+from core.utils import Refus, grade_texte, now, role, send_log
 from core.visuals import card, log_card
 from dash import messages, settings
 from dash.api import run_due
@@ -126,26 +126,26 @@ class Dashboard(commands.Cog):
                 await self.bot.db.execute("UPDATE dash_invites SET status='à vérifier' WHERE code=?", row["code"])
                 return await self.doubt(member, f"L'invitation était réservée à `{row['discord_name']}`, "
                                                 f"mais c'est `{member.name}` qui l'a utilisée.")
+            if not row["pseudo"]:
+                return await self.doubt(member, "L'invitation n'a pas de pseudo en jeu, et il est obligatoire.")
             try:
+                nom, grade = await self.bot.get_cog("Grades").relier(member, row["pseudo"], row["created_by"])
                 sent = await self.bot.get_cog("Onboarding").admit(member, "Invitation personnelle de la guilde")
+            except Refus as exc:
+                return await self.doubt(member, str(exc))
             except discord.HTTPException as exc:
                 return await self.doubt(member, f"Impossible de donner le rôle : {exc}")
-            if row["pseudo"]:
-                await self.bot.db.execute(
-                    "INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
-                    "pseudo=excluded.pseudo, updated_at=excluded.updated_at", member.id, row["pseudo"], now())
             await send_log(member.guild, "rapports", log_card(
                 "⚔️ Arrivé par invitation personnelle · " + (
                     "devient 👤 Membre" if sent is not None else "doit accepter le règlement"), config.COLOR_OK, member,
-                f"{member.mention} · invité par <@{row['created_by']}>"
-                + (f" · pseudo en jeu **{row['pseudo']}**" if row["pseudo"] else "")))
+                f"{member.mention} · invité par <@{row['created_by']}> · **{nom}** · {grade_texte(grade)}"))
 
     async def doubt(self, member, why: str):
         modo = role(member.guild, "modo")
         await send_log(member.guild, "rapports", log_card(
             "⚠️ Invitation personnelle à vérifier", config.COLOR_WARN, member,
             f"{member.mention} n'a **pas** été ajouté à la guilde automatiquement.\n{why}\n"
-            "Ajoute-le à la main depuis le tableau de bord si tout est normal."),
+            "Si tout est normal, ajoute-le avec `/guilde add` ou depuis le tableau de bord."),
             content=modo.mention if modo else None)
 
     # -------------------------------------------------------------- /access

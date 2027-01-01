@@ -34,6 +34,7 @@ COGS = [
     "cogs.utility",
     "cogs.annuaire",
     "cogs.grades",
+    "cogs.nouveautes",
     "cogs.voice",
     "cogs.market",
     "cogs.ventes",

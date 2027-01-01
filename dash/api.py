@@ -10,7 +10,7 @@ from aiohttp import web
 
 from core import config
 from core.sanctions import add_warn, log_sanction, notify
-from core.utils import (can_sanction, channel, fmt_duration, now, parse_duration, role, send_log, today)
+from core.utils import (Refus, brut, can_sanction, channel, fmt_duration, now, parse_duration, role, send_log, today)
 from core.visuals import card, log_card
 
 from . import messages, settings
@@ -277,8 +277,10 @@ async def add_note(me: Me, request, data):
 async def set_pseudo(me: Me, request, data):
     m = get_member(me, request.match_info["id"])
     pseudo = text(data, "pseudo", 32, "Écris le pseudo.")
-    await me.db.execute("INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO "
-                        "UPDATE SET pseudo=excluded.pseudo, updated_at=excluded.updated_at", m.id, pseudo, now())
+    try:
+        pseudo, _grade = await cog(me, "Grades").relier(m, pseudo, me.member.id)
+    except Refus as exc:
+        raise ApiError(409, brut(str(exc)))
     await me.log("pseudo en jeu modifié", f"{m} : {pseudo}")
 
 
@@ -428,32 +430,14 @@ async def set_report(me: Me, request, data):
 @route("POST", "/api/guild/add", level=2)
 async def guild_add(me: Me, request, data):
     m = get_member(me, data.get("id"))
-    if m.bot:
-        raise ApiError(400, "Un bot ne peut pas rejoindre la guilde.")
     if role(me.guild, "membre") in m.roles:
         raise ApiError(409, "Cette personne fait déjà partie de la guilde.")
-    waits = role(me.guild, "nouveau") not in m.roles     # Visiteur d'abord : entre après avoir accepté le règlement
-    app = await me.db.fetchone("SELECT id FROM applications WHERE user_id=? AND status='en attente'", m.id)
-    if app:
-        ok, msg = await cog(me, "Onboarding").decide(me.guild, me.member, app["id"], True, None)
-        if not ok:
-            raise ApiError(409, msg)
-        sent = True
-    else:
-        sent = await cog(me, "Onboarding").admit(m, f"Ajouté à la guilde par {me.member}")
-    pseudo = text(data, "pseudo", 32)
-    if pseudo:
-        await me.db.execute("INSERT INTO profiles(user_id, pseudo, updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO "
-                            "UPDATE SET pseudo=excluded.pseudo, updated_at=excluded.updated_at", m.id, pseudo, now())
-    if not app:
-        await send_log(me.guild, "rapports", log_card("⚔️ Ajouté à la guilde" + (
-            " · doit accepter le règlement" if waits else ""), config.COLOR_OK, m,
-                                                      f"{m.mention} ajouté par {me.member.mention} (tableau de bord)"))
-    await me.log("ajout dans la guilde", str(m))
-    if waits:
-        return {"message": f"{m.display_name} entrera dans la guilde dès que le règlement sera accepté."}
-    return {"message": f"{m.display_name} fait partie de la guilde." +
-            ("" if sent else " Son message privé de bienvenue n'a pas pu être envoyé (MP fermés).")}
+    pseudo = text(data, "pseudo", 32, "Le pseudo en jeu est obligatoire pour entrer dans la guilde.")
+    ok, msg = await cog(me, "Onboarding").add_member(m, pseudo, me.member)
+    if not ok:
+        raise ApiError(409, brut(msg))
+    await me.log("ajout dans la guilde", f"{m} : {pseudo}")
+    return {"message": brut(msg)}
 
 
 @route("POST", "/api/guild/remove", level=2)
@@ -490,12 +474,14 @@ async def invites(me: Me, request, data):
 
 @route("POST", "/api/invites", level=2)
 async def create_invite(me: Me, request, data):
-    pseudo = text(data, "pseudo", 32)
+    pseudo = text(data, "pseudo", 32, "Le pseudo en jeu est obligatoire.")
     name = text(data, "discord", 32).lower().lstrip("@")
     if name and not re.fullmatch(r"[a-z0-9._]{2,32}", name):
         raise ApiError(400, "Le pseudo Discord n'a que des lettres, chiffres, points et tirets bas (pas le nom affiché).")
-    if not pseudo and not name:
-        raise ApiError(400, "Indique le pseudo en jeu ou le pseudo Discord, pour savoir à qui est l'invitation.")
+    try:
+        pseudo, _grade = await cog(me, "Grades").verifier(None, pseudo)
+    except Refus as exc:
+        raise ApiError(409, brut(str(exc)))
     ch = channel(me.guild, "bienvenue")
     if ch is None:
         raise ApiError(409, "Salon d'accueil introuvable.")
@@ -546,9 +532,9 @@ async def decide(me: Me, request, data):
     aid = snowflake(request.match_info["id"])
     ok, msg = await cog(me, "Onboarding").decide(me.guild, me.member, aid, accepted, reason)
     if not ok:
-        raise ApiError(409, msg)
+        raise ApiError(409, brut(msg))
     await me.log(f"candidature n°{aid} {'acceptée' if accepted else 'refusée'}", reason or "")
-    return {"message": msg.replace("\n", " ")}
+    return {"message": brut(msg)}
 
 
 # ---------------------------------------------------------------- tickets
