@@ -1,12 +1,13 @@
 """Arrivée des membres : validation du règlement, candidature à la guilde, accueil et départ."""
+import datetime as dt
 import json
 import logging
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 from core import config
-from core.utils import channel, now, role, safe_dm, send_log, staff_level, today, user_line
+from core.utils import channel, fmt_duration, now, role, safe_dm, send_log, staff_level, today
 from core.visuals import LINE, ansi, card, log_card
 
 log = logging.getLogger("moonybot.onboarding")
@@ -30,6 +31,16 @@ def links(*items) -> discord.ui.View:
         if ch:
             v.add_item(discord.ui.Button(label=label, emoji=emoji, url=ch.jump_url))
     return v
+
+
+def gate(guild: discord.Guild) -> bool:
+    """Le filtrage de Discord est-il actif ? (Paramètres du serveur > Accès > règles du serveur)
+    Il fait accepter le règlement à l'arrivée : member.pending passe à False une fois que c'est fait."""
+    return "MEMBER_VERIFICATION_GATE_ENABLED" in guild.features
+
+
+def reminder_key(user_id: int) -> str:
+    return f"rappel_reglement:{user_id}"
 
 
 def wait_key(user_id: int) -> str:
@@ -100,15 +111,26 @@ class Onboarding(commands.Cog):
         bot.add_view(VerifyView(self))
         bot.add_view(ApplyView(self))
         bot.add_view(ReviewView(self))
+        self.entering = set()
+        self.gate_loop.start()
+
+    def cog_unload(self):
+        self.gate_loop.cancel()
 
     async def ensure_panels(self, guild):
         from cogs.structure import post_block
-        e = card("✅ Accepter le règlement",
-                 "J'ai lu le règlement et je m'engage à le respecter.\n\n"
-                 "En cliquant, tu deviens **🌍 Visiteur** et tu débloques :\n"
-                 "> 💬 la communauté · 🎙️ les vocaux · 🎫 le support\n\n"
-                 "Tant que tu n'as pas accepté, les autres salons restent cachés.",
-                 config.COLOR_OK)
+        if gate(guild):
+            e = card("✅ Tu l'as déjà accepté en arrivant",
+                     "Discord te fait accepter ces règles à ton arrivée : ce salon est un simple rappel.\n\n"
+                     "Les autres salons ne s'ouvrent pas ? Clique sur le bouton, je règle ça ou je te dis pourquoi.",
+                     config.COLOR_OK)
+        else:
+            e = card("✅ Accepter le règlement",
+                     "J'ai lu le règlement et je m'engage à le respecter.\n\n"
+                     "En cliquant, tu deviens **🌍 Visiteur** et tu débloques :\n"
+                     "> 💬 la communauté · 🎙️ les vocaux · 🎫 le support\n\n"
+                     "Tant que tu n'as pas accepté, les autres salons restent cachés.",
+                     config.COLOR_OK)
         await post_block(self.bot, "panel:verify", channel(guild, "reglement"), [e], VerifyView(self))
         e = card("👇 Prêt ? Clique sur « Postuler »",
                  "Le formulaire prend **2 minutes**. Une seule candidature en attente à la fois.", config.LANTERN)
@@ -116,51 +138,124 @@ class Onboarding(commands.Cog):
 
     # -------------------------------------------------------------- vérification
     async def verify(self, interaction: discord.Interaction):
+        """Bouton du salon règlement."""
         member, guild = interaction.user, interaction.guild
-        visiteur, membre = role(guild, "nouveau"), role(guild, "membre")
-        if visiteur in member.roles or membre in member.roles:
-            return await interaction.response.send_message("Tu as déjà accepté le règlement 👍", ephemeral=True)
-        if await self.bot.db.get_setting("raid_mode") == "1":
+        if gate(guild) and member.pending:
             return await interaction.response.send_message(
-                embed=card("🛡️ Vérifications en pause", "La protection anti-raid est active. Réessaie dans "
-                                                       "quelques minutes.", config.COLOR_WARN), ephemeral=True)
-        age_days = (discord.utils.utcnow() - member.created_at).days
-        if age_days < config.ACCOUNT_MIN_AGE_DAYS:
-            e = log_card("⛔ Validation refusée · compte trop récent", config.COLOR_BAD, member,
-                         f"Compte créé {discord.utils.format_dt(member.created_at, 'R')}")
-            await send_log(guild, "rapports", e)
-            return await interaction.response.send_message(
-                embed=card("⛔ Compte trop récent", "Ton compte Discord a moins de 24 h. Réessaie demain !",
-                           config.COLOR_BAD), ephemeral=True)
-        await member.add_roles(visiteur, reason="Règlement accepté")
+                embed=card("📜 Encore une étape", "Accepte d'abord les règles que Discord t'affiche sur ce serveur. "
+                                                  "Les salons s'ouvrent juste après.", config.COLOR_WARN), ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        problem = await self.let_in(member)
+        if problem:
+            return await interaction.followup.send(embed=problem, ephemeral=True)
         e = card("🎉 Bienvenue dans la communauté !",
-                 f"Tu es maintenant **{visiteur.name}**. Les salons de la communauté sont débloqués.\n" + LINE,
+                 f"Tu es maintenant **{config.ROLES['nouveau']}**. Les salons de la communauté sont débloqués.\n" + LINE,
                  config.COLOR_OK)
         e.add_field(name="🎭 Personnalise ton profil", value=channel(guild, "roles").mention, inline=True)
         e.add_field(name="💬 Viens discuter", value=channel(guild, "general").mention, inline=True)
         e.add_field(name="⚔️ Rejoindre la guilde", value=channel(guild, "candidature").mention, inline=True)
-        await interaction.response.send_message(embed=e, ephemeral=True)
-        suspect = age_days < config.ACCOUNT_SUSPECT_DAYS
-        e = log_card("✅ Règlement accepté · devient 🌍 Visiteur" + (" · ⚠️ compte récent" if suspect else ""),
-                     config.COLOR_WARN if suspect else config.GLACIER, member,
-                     f"{member.mention}\nCompte créé {discord.utils.format_dt(member.created_at, 'R')}")
-        await send_log(guild, "rapports", e)
-        # Invité ou ajouté à la guilde avant d'avoir accepté le règlement : il y entre maintenant.
-        if await self.bot.db.change("DELETE FROM settings WHERE key=?", wait_key(member.id)):
-            await self.welcome(member, "Règlement accepté, entrée dans la guilde en attente")
-            await send_log(guild, "rapports", log_card("⚔️ Règlement accepté · devient 👤 Membre", config.COLOR_OK,
-                                                       member, f"{member.mention} était attendu dans la guilde"))
+        await interaction.followup.send(embed=e, ephemeral=True)
+
+    async def let_in(self, member: discord.Member, log_refusal: bool = True) -> discord.Embed | None:
+        """Règlement accepté (bouton ou Discord) : donne 🌍 Visiteur. Renvoie le message à afficher si c'est refusé."""
+        guild = member.guild
+        visiteur, membre = role(guild, "nouveau"), role(guild, "membre")
+        if member.id in self.entering or visiteur in member.roles or membre in member.roles:
+            return card("👍 C'est déjà fait", "Tu as déjà accepté le règlement.", config.COLOR_OK)
+        if await self.bot.db.get_setting("raid_mode") == "1":
+            return card("🛡️ Vérifications en pause", "La protection anti-raid est active. Réessaie dans "
+                                                    "quelques minutes.", config.COLOR_WARN)
+        age_days = (discord.utils.utcnow() - member.created_at).days
+        if age_days < config.ACCOUNT_MIN_AGE_DAYS:
+            if log_refusal:
+                await send_log(guild, "rapports", log_card(
+                    "⛔ Validation refusée · compte trop récent", config.COLOR_BAD, member,
+                    f"Compte créé {discord.utils.format_dt(member.created_at, 'R')}"))
+            return card("⛔ Compte trop récent", "Ton compte Discord doit avoir au moins "
+                        f"{fmt_duration(config.ACCOUNT_MIN_AGE_DAYS * 86400)}. Réessaie plus tard !", config.COLOR_BAD)
+        self.entering.add(member.id)
+        try:
+            await member.add_roles(visiteur, reason="Règlement accepté")
+            suspect = age_days < config.ACCOUNT_SUSPECT_DAYS
+            await send_log(guild, "rapports", log_card(
+                "✅ Règlement accepté · devient 🌍 Visiteur" + (" · ⚠️ compte récent" if suspect else ""),
+                config.COLOR_WARN if suspect else config.GLACIER, member,
+                f"{member.mention}\nCompte créé {discord.utils.format_dt(member.created_at, 'R')}"))
+            # Invité ou ajouté à la guilde avant d'avoir accepté le règlement : il y entre maintenant.
+            if await self.bot.db.change("DELETE FROM settings WHERE key=?", wait_key(member.id)):
+                await self.welcome(member, "Règlement accepté, entrée dans la guilde en attente")
+                await send_log(guild, "rapports", log_card("⚔️ Règlement accepté · devient 👤 Membre", config.COLOR_OK,
+                                                           member, f"{member.mention} était attendu dans la guilde"))
+            else:
+                await self.dm_accepted(member)
+        finally:
+            self.entering.discard(member.id)
+        return None
+
+    # -------------------------------------------------------------- règlement accepté sur Discord
+    @commands.Cog.listener()
+    async def on_member_update(self, before: discord.Member, after: discord.Member):
+        if after.guild.id == config.GUILD_ID and not after.bot and before.pending and not after.pending:
+            await self.let_in(after)
+
+    @commands.Cog.listener()
+    async def on_guild_update(self, before: discord.Guild, after: discord.Guild):
+        if after.id == config.GUILD_ID and gate(before) != gate(after):
+            await self.follow_gate(after)
+
+    async def follow_gate(self, guild: discord.Guild) -> int | None:
+        """Retient depuis quand le filtrage est actif et adapte le panneau du règlement quand il change."""
+        since = await self.bot.db.get_setting("filtrage_depuis")
+        if gate(guild) == (since is not None):
+            return int(since) if since else None
+        if since is None:
+            since = now()
+            await self.bot.db.set_setting("filtrage_depuis", since)
         else:
-            await self.dm_accepted(member)
+            since = None
+            await self.bot.db.execute("DELETE FROM settings WHERE key='filtrage_depuis'")
+        await self.ensure_panels(guild)
+        return since
+
+    @tasks.loop(minutes=5)
+    async def gate_loop(self):
+        """Rattrape ceux que le bot n'a pas vus accepter (bot éteint, raid, compte trop récent) et rappelle une fois
+        le règlement à ceux qui ne l'ont pas accepté. Ceux qui étaient là avant le filtrage gardent le bouton."""
+        try:
+            guild = self.bot.guild
+            since = await self.follow_gate(guild) if guild else None
+            if since is None or await self.bot.db.get_setting("raid_mode") == "1":
+                return
+            access = {role(guild, "nouveau"), role(guild, "membre")}
+            late = discord.utils.utcnow() - dt.timedelta(minutes=10)
+            for m in list(guild.members):
+                if m.bot or access & set(m.roles) or not m.joined_at or m.joined_at.timestamp() < since:
+                    continue
+                if not m.pending:
+                    try:
+                        await self.let_in(m, log_refusal=False)
+                    except discord.HTTPException as exc:
+                        log.warning("Accès impossible à ouvrir pour %s : %s", m.id, exc)
+                elif m.joined_at < late and not await self.bot.db.get_setting(reminder_key(m.id)):
+                    await self.bot.db.set_setting(reminder_key(m.id), 1)
+                    await self.dm_arrival(m)
+        except Exception:                           # une erreur imprévue ne doit pas arrêter la boucle
+            log.exception("Erreur pendant le suivi du règlement")
+
+    @gate_loop.before_loop
+    async def _wait(self):
+        await self.bot.wait_until_ready()
+        await self.bot.structure_ready.wait()
 
     async def dm_arrival(self, member: discord.Member):
         rules = channel(member.guild, "reglement")
         e = card(f"🌙 Bienvenue sur {member.guild.name} !",
                  "❌ **Tu n'as pas encore accepté le règlement.** Pour l'instant, les autres salons sont cachés.\n"
                  + LINE, config.COLOR)
-        e.add_field(name="📜 1 · Accepte le règlement", inline=False,
-                    value=f"Va dans {rules.mention if rules else 'le salon du règlement'} et clique sur "
-                          "**J'accepte le règlement**. Tu deviens **🌍 Visiteur**.")
+        e.add_field(name="📜 1 · Accepte le règlement", inline=False, value=(
+            "Ouvre le serveur et accepte les règles que Discord t'affiche." if gate(member.guild) else
+            f"Va dans {rules.mention if rules else 'le salon du règlement'} et clique sur **J'accepte le règlement**.")
+            + " Tu deviens **🌍 Visiteur**.")
         e.add_field(name="🎭 2 · Choisis tes rôles", inline=False,
                     value="Le salon des rôles s'ouvre juste après.")
         e.add_field(name="⚔️ 3 · Tu es dans la guilde, ou tu veux y entrer ?", inline=False,
@@ -341,13 +436,17 @@ class Onboarding(commands.Cog):
                 await member.add_roles(bots, reason="Bot ajouté")
             return
         # Pas de messages privés en série pendant un raid : Discord pourrait bloquer le bot.
-        if await self.bot.db.get_setting("raid_mode") != "1":
+        # Avec le filtrage de Discord, le message part après l'acceptation (ou en rappel au bout de 10 minutes).
+        if gate(member.guild):
+            if not member.pending:
+                await self.let_in(member)
+        elif await self.bot.db.get_setting("raid_mode") != "1":
             await self.dm_arrival(member)
         ch = channel(member.guild, "bienvenue")
         if ch:
             e = card(f"🌙 Bienvenue {member.display_name} !",
                      f"{member.mention} vient d'arriver sur **{member.guild.name}** !\n"
-                     f"Commence par le {channel(member.guild, 'reglement').mention} 📜",
+                     f"Passe par {channel(member.guild, 'roles').mention} pour choisir tes rôles 🎭",
                      config.COLOR, footer=f"Nous sommes maintenant {member.guild.member_count} membres",
                      thumbnail=member.display_avatar.url)
             await ch.send(embed=e, delete_after=86400)
@@ -356,7 +455,8 @@ class Onboarding(commands.Cog):
     async def on_member_remove(self, member: discord.Member):
         if member.guild.id == config.GUILD_ID:
             await self.bot.db.bump_stat(today(), "leaves")
-            await self.bot.db.execute("DELETE FROM settings WHERE key=?", wait_key(member.id))
+            await self.bot.db.execute("DELETE FROM settings WHERE key IN (?,?)",
+                                      wait_key(member.id), reminder_key(member.id))
 
 
 async def setup(bot):

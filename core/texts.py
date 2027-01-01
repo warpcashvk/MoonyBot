@@ -4,21 +4,19 @@ intro(clé, m, r) renvoie (bannière ou None, [embeds]) ou None.
 m("clé") donne la mention d'un salon, r("clé") celle d'un rôle.
 """
 from . import config
+from .utils import fmt_duration
 from .visuals import LINE, ansi, card
 
 C = config
 
 
 def _mute_ladder():
-    labels = ["5 min", "30 min", "2 h", "24 h"]
-    return ansi(
-        ("gris", "Infraction    Sanction automatique"),
-        ("jaune", "1re           mute 5 min"),
-        ("jaune", "2e            mute 30 min"),
-        ("rouge", "3e            mute 2 h"),
-        ("rouge", "4e et plus    mute 24 h"),
-        ("cyan", f"Remise à zéro après {C.AUTO_RESET_DAYS} jours sans infraction"),
-    ) if labels else ""
+    steps = C.AUTO_MUTE_STEPS          # modifiables depuis le tableau de bord
+    lines = [("gris", "Infraction    Sanction automatique")]
+    for i, seconds in enumerate(steps, start=1):
+        rank = ("1re" if i == 1 else f"{i}e") + (" et plus" if i == len(steps) else "")
+        lines.append(("jaune" if i < 3 else "rouge", f"{rank:<14}mute {fmt_duration(seconds)}"))
+    return ansi(*lines, ("cyan", f"Remise à zéro après {C.AUTO_RESET_DAYS} jours sans infraction"))
 
 
 def intro(key, m, r):
@@ -26,17 +24,17 @@ def intro(key, m, r):
     if key == "bienvenue":
         e = card("🌙 Bienvenue sur Moonasty !",
                  "Ici, c'est le serveur de la **guilde Moonasty**, mais aussi une **communauté ouverte** : "
-                 "tu peux venir discuter, jouer et participer aux événements sans être dans la guilde.\n" + LINE,
+                 "tu peux venir discuter et jouer avec nous sans être dans la guilde.\n" + LINE,
                  C.COLOR)
         e.add_field(name="🧭 Par où commencer ?", inline=False, value=ansi(
-            ("jaune", "ÉTAPE 1 › Lis le règlement et clique sur « J'accepte »"),
-            ("bleu", "ÉTAPE 2 › Profite de la communauté : discussions, vocaux, events"),
+            ("jaune", "ÉTAPE 1 › Choisis tes rôles"),
+            ("bleu", "ÉTAPE 2 › Profite de la communauté : discussions et vocaux"),
             ("cyan", "ÉTAPE 3 › Tu veux rejoindre la guilde ? Postule !")))
         e.add_field(name="📜 Règlement", value=m("reglement"), inline=True)
         e.add_field(name="🎭 Tes rôles", value=m("roles"), inline=True)
         e.add_field(name="📝 Postuler", value=m("candidature"), inline=True)
         e.add_field(name="🌍 Visiteur", inline=True,
-                    value="Accès à la **communauté**, aux **vocaux**, aux **événements** et au **support**.")
+                    value="Accès à la **communauté**, aux **vocaux** et au **support**.")
         e.add_field(name="👤 Membre de la guilde", inline=True,
                     value="Tout ça **+ l'espace ⚔️ LA GUILDE** réservé aux membres acceptés.")
         e.add_field(name="❓ Besoin d'aide ?", value=f"Ouvre un ticket dans {m('ticket_panel')}.", inline=False)
@@ -82,7 +80,7 @@ def intro(key, m, r):
     if key == "informations":
         e = card("🌙 Qui sommes-nous ?",
                  "**Moonasty** est une guilde soudée qui accueille aussi une communauté ouverte à tous. "
-                 "On aime jouer ensemble, s'entraider et organiser des événements.\n" + LINE, C.GLACIER)
+                 "On aime jouer ensemble et s'entraider.\n" + LINE, C.GLACIER)
         e.add_field(name="🗺️ Les espaces du serveur", inline=False, value=ansi(
             ("blanc", "📜 ACCUEIL       › visiteurs et membres"),
             ("bleu", "💬 COMMUNAUTÉ    › visiteurs et membres"),
@@ -98,7 +96,11 @@ def intro(key, m, r):
             ("cyan", "🎫 Support          › répond aux tickets"),
             ("bleu", "💎 VIP · ⭐ Booster  › nos soutiens"),
             ("bleu", "👤 Membre           › membre de la guilde"),
+            ("bleu", "🤝 Allié            › ami d'une guilde alliée"),
             ("blanc", "🌍 Visiteur         › membre de la communauté")))
+        e.add_field(name="🎖️ Les grades de la guilde", inline=False,
+                    value=" · ".join(n for n, _c in C.GRADES.values()) + "\nIls suivent ton grade en jeu. Enregistre "
+                          "ton pseudo avec `/profil`, le staff le valide.")
         e.add_field(name="📈 Les niveaux", inline=False,
                     value="Gagne de l'XP en discutant et en vocal pour monter de niveau.\n"
                           f"Ton niveau : `/niveau` dans {m('commandes')}")
@@ -117,6 +119,10 @@ def intro(key, m, r):
              f"Clique sur **Postuler** dans {m('candidature')}. Le staff te répond en message privé."),
             ("Je ne suis pas dans la guilde, je peux rester ?",
              "Bien sûr ! En tant que **🌍 Visiteur**, tu as accès à toute la partie communautaire."),
+            ("Comment avoir mon grade de la guilde ?",
+             "Enregistre ton pseudo en jeu avec `/profil`. Une fois validé par le staff, ton grade se met tout seul."),
+            ("Où sont les événements et les giveaways ?",
+             "Leurs salons s'affichent seulement quand il y en a."),
             ("Mon message a été supprimé, pourquoi ?",
              "La modération automatique a détecté un spam, un lien interdit ou un mot interdit. "
              "Tu as reçu le détail en message privé."),
@@ -136,10 +142,9 @@ def intro(key, m, r):
                  "Tu veux faire partie de l'aventure ? Remplis le formulaire, le staff étudie chaque candidature "
                  "avec attention.\n" + LINE, C.LANTERN)
         e.add_field(name="🧭 Comment ça se passe", inline=False, value=ansi(
-            ("jaune", "1 › Accepte le règlement (rôle 🌍 Visiteur)"),
-            ("bleu", "2 › Clique sur « Postuler » et remplis le formulaire"),
-            ("bleu", "3 › Le staff étudie ta candidature"),
-            ("cyan", "4 › Réponse en message privé + rôle 👤 Membre")))
+            ("jaune", "1 › Clique sur « Postuler » et remplis le formulaire"),
+            ("bleu", "2 › Le staff étudie ta candidature"),
+            ("cyan", "3 › Réponse en message privé + rôle 👤 Membre")))
         e.add_field(name="✅ Ce qu'on attend", inline=False,
                     value="• De la **bonne humeur** et du **respect**\n• Un minimum d'**activité**\n"
                           "• L'envie de **jouer en équipe**")
@@ -170,11 +175,17 @@ def intro(key, m, r):
         e.add_field(name="🗂️ Les salons de la guilde", inline=False, value=(
             f"{m('discussion_guilde')} · le QG des membres\n{m('discussion_alliance')} · avec nos alliés\n"
             f"{m('vocal_guilde')} · vocal de la guilde"))
+        e.add_field(name="🎖️ Ton grade", inline=False,
+                    value="Enregistre ton pseudo en jeu avec `/profil` : une fois validé par le staff, ton grade de la "
+                          "guilde s'affiche ici aussi.")
         e.add_field(name="🤫 Discrétion", inline=False,
                     value="Ce qui se dit dans la guilde reste dans la guilde.")
         return "guilde", [e]
     if key == "discussion_guilde":
         return None, [card("💬 Le QG de la guilde", "Discussions entre membres de Moonasty.", C.MOON_GOLD)]
+    if key == "discussion_alliance":
+        return None, [card("🤝 Discussion de l'alliance", "Le salon commun de Moonasty et de ses guildes alliées.",
+                           C.MINT)]
     if key == "warp_cash":
         e = card("💸 Warp Cash",
                  "Espace **réservé aux fondateurs** pour gérer le Warp Cash : les fermes et les shops en "
@@ -205,7 +216,7 @@ def intro(key, m, r):
         e = card("📌 Comment fonctionnent les tickets",
                  "Un ticket est un **salon privé** entre toi et le staff concerné.\n" + LINE, C.GLACIER)
         e.add_field(name="🔄 Le déroulement", inline=False, value=ansi(
-            ("bleu", "1 › Choisis une catégorie dans le menu"),
+            ("bleu", "1 › Choisis une catégorie dans « ouvrir-un-ticket »"),
             ("bleu", "2 › Un salon privé est créé pour toi"),
             ("cyan", "3 › Le staff concerné est prévenu"),
             ("cyan", "4 › Un membre du staff le prend en charge"),
@@ -218,15 +229,16 @@ def intro(key, m, r):
     # ------------------------------------------------------------ STAFF
     if key == "rapports":
         e = card("🛡️ Rapports de modération",
-                 "Tout ce qui concerne la **sécurité** du serveur arrive ici. Le bot écrit, le staff lit.\n" + LINE,
+                 "La **sécurité** du serveur et la vie des membres arrivent ici. Le bot écrit, le staff lit.\n" + LINE,
                  C.COLOR_BAD)
         e.add_field(name="🎨 Code couleur", inline=False, value=ansi(
             ("rouge", "Rouge   › message supprimé automatiquement + mute"),
             ("jaune", "Jaune   › avertissement ou timeout du staff"),
-            ("rose", "Violet  › expulsion, bannissement, actions du staff"),
-            ("vert", "Vert    › sanction levée, alerte terminée")))
+            ("rose", "Violet  › expulsion, bannissement, rôles modifiés"),
+            ("vert", "Vert    › arrivée, sanction levée, alerte terminée")))
         e.add_field(name="👥 Arrivées et départs", inline=False,
-                    value="Arrivées, départs, règlement accepté, candidatures, rôles et pseudos arrivent aussi ici.")
+                    value="Arrivées, départs, règlement accepté, candidatures, rôles et pseudos.\n"
+                          "Les pseudos en jeu à valider aussi : `/grade voir`.")
         e.add_field(name="🤖 Échelle des mutes automatiques", value=_mute_ladder(), inline=False)
         return None, [e]
     if key == "historique":
@@ -251,7 +263,9 @@ def intro(key, m, r):
 
     # ------------------------------------------------------------ FONDATEURS
     if key == "fondateurs":
-        return None, [card("👑 Espace fondateurs", "Discussions privées entre fondateurs.", C.MOON_GOLD)]
+        return None, [card("👑 Espace fondateurs", "Discussions privées entre fondateurs.\n"
+                                                  "`/events show` et `/events hide` affichent ou cachent les "
+                                                  "salons événements et giveaways.", C.MOON_GOLD)]
     if key == "decisions":
         return None, [card("⚖️ Décisions", "Les décisions importantes, pour en garder une trace.", C.MOON_GOLD)]
     return None

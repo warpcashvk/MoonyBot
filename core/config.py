@@ -143,8 +143,8 @@ GRADES = {
 # (clé, nom, type, anciens noms, sujet, mode)
 LAYOUT = [
     ("accueil", "📜 ACCUEIL", [], "accueil", [
-        ("bienvenue", "👋・bienvenue", "text", [], "Commence ici : les 3 étapes pour rejoindre Moonasty", "ro"),
-        ("reglement", "📜・règlement", "text", [], "Les règles du serveur. Accepte-les pour accéder à la communauté", "reglement"),
+        ("bienvenue", "👋・bienvenue", "text", [], "Bienvenue sur Moonasty : par où commencer", "ro"),
+        ("reglement", "📜・règlement", "text", [], "Les règles du serveur, à relire quand tu veux", "reglement"),
         ("annonces", "📢・annonces", "text", [], "Les annonces officielles du serveur", "ro"),
         ("informations", "📋・informations", "text", [], "Qui sommes-nous, comment fonctionne le serveur", "ro"),
         ("roles", "🎭・rôles", "text", [], "Choisis tes rôles en un clic", "ro"),
