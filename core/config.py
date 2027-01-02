@@ -1,4 +1,4 @@
-"""Configuration de MoonyBot : rôles, salons, accès et réglages.
+"""Configuration de Moony : rôles, salons, accès et réglages.
 
 Les rôles et salons sont retrouvés par leur nom exact sur le serveur.
 Si tu renommes un rôle ou un salon dans Discord, mets à jour ce fichier.
@@ -34,11 +34,11 @@ SERVER_NAME = "Moonasty"
 LAYOUT_VERSION = 4
 
 # ---------------------------------------------------------------- couleurs
-# Palette tirée des logos de Moonasty et de MoonyBot : ciel de nuit, lueur bleu glacier,
+# Palette tirée des logos de Moonasty et de Moony : ciel de nuit, lueur bleu glacier,
 # lune dorée et lanternes orange.
 NIGHT = 0x0A1337       # ciel de nuit
 INDIGO = 0x2A3A87      # nuages
-MOON_BLUE = 0x6A82E0   # bleu MoonyBot (couleur principale)
+MOON_BLUE = 0x6A82E0   # bleu Moony (couleur principale)
 GLACIER = 0xAAC3F5     # lueur des lettres
 MOON_GOLD = 0xF2D49B   # pleine lune
 LANTERN = 0xF2A33A     # lanternes des maisons

@@ -1,6 +1,6 @@
 """Veille des prix du Warp Cash.
 
-Toutes les MARKET_CHECK_MINUTES minutes, MoonyBot lit les shops publics de VikingCraft (et l'HDV) et compare
+Toutes les MARKET_CHECK_MINUTES minutes, Moony lit les shops publics de VikingCraft (et l'HDV) et compare
 chaque item vendu ou racheté par le Warp Cash à la concurrence :
   • vente  : alerte si un autre joueur (ou l'HDV) vend le même item moins cher, à l'unité ;
   • rachat : alerte si un autre joueur rachète le même item plus cher.

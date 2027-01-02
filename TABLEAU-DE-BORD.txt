@@ -1,4 +1,4 @@
-TABLEAU DE BORD DE MOONYBOT
+TABLEAU DE BORD DE MOONY
 ===========================
 
 Le site tourne dans bot.py : rien d'autre à lancer. Sans la configuration
@@ -6,7 +6,7 @@ ci-dessous, le bot fonctionne normalement, seul le site reste éteint.
 
 
 1. SUR LE PORTAIL DISCORD (une seule fois)
-   https://discord.com/developers/applications -> MoonyBot
+   https://discord.com/developers/applications -> Moony
 
    - Onglet OAuth2 : clique « Reset Secret » et copie le Client Secret.
    - Onglet OAuth2, partie Redirects : ajoute exactement

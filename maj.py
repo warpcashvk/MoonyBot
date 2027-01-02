@@ -1,4 +1,4 @@
-"""Mise à jour de MoonyBot depuis son dépôt GitHub, à chaque démarrage.
+"""Mise à jour de Moony depuis son dépôt GitHub, à chaque démarrage.
 
 Réglages dans le .env du VPS (voir MISE-A-JOUR.txt) :
     GITHUB_REPO=compte/depot

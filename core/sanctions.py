@@ -23,7 +23,7 @@ async def log_sanction(guild, action, target, mod, reason, duration: int | None 
     title, color = ACTION_STYLE.get(action, (action.capitalize(), config.COLOR))
     e = log_card(title, color, target, thumbnail=True)
     e.add_field(name="👤 Membre", value=target.mention, inline=True)
-    e.add_field(name="🛡️ Par", value=mod.mention if mod else "🤖 MoonyBot (automatique)", inline=True)
+    e.add_field(name="🛡️ Par", value=mod.mention if mod else "🤖 Moony (automatique)", inline=True)
     if duration:
         e.add_field(name="⏱️ Durée", value=fmt_duration(duration), inline=True)
     e.add_field(name="📝 Raison", value=reason or "Aucune raison donnée", inline=False)

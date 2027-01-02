@@ -228,7 +228,7 @@ def intro(key: str, x: Contexte) -> Panel | None:
             sep(),
             line("Le site", "Ce que voient les joueurs : prix, zones, guide.", "Ouvrir le site", SITE),
             "### La veille des prix\n"
-            f"Toutes les {C.MARKET_CHECK_MINUTES} minutes, MoonyBot compare nos shops au reste du serveur et à l'HDV. "
+            f"Toutes les {C.MARKET_CHECK_MINUTES} minutes, Moony compare nos shops au reste du serveur et à l'HDV. "
             "Une alerte arrive ici dès qu'un joueur **vend moins cher** ou **rachète plus cher** que nous.",
             "-# `/market` affiche l'état complet à tout moment.",
             banner="warp_cash")

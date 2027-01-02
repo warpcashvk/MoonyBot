@@ -41,7 +41,7 @@ def line(title: str, detail: str, label: str | None = None, url: str | None = No
 
 
 def head(title: str, text: str, pose: str | None = None):
-    """En-tête : grand titre et phrase d'accroche, avec MoonyBot à droite quand il n'y a pas de bannière."""
+    """En-tête : grand titre et phrase d'accroche, avec Moony à droite quand il n'y a pas de bannière."""
     text = f"# {title}\n{text}"
     return ui.Section(text, accessory=ui.Thumbnail(mascot(pose))) if pose else ui.TextDisplay(text)
 

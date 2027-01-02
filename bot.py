@@ -1,4 +1,4 @@
-"""MoonyBot : bot Discord de la guilde Moonasty.
+"""Moony : bot Discord de la guilde Moonasty.
 
 Lancement :  python bot.py
 """

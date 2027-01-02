@@ -1,7 +1,7 @@
 """Images et mise en forme des messages : bannières, mascotte, cadres.
 
 Les images sont dessinées à l'avance et livrées dans assets/. Le même modèle sert partout : une ligne de contexte en
-petit, un grand titre, l'essentiel, puis l'action. La couleur et la pose de MoonyBot disent le sujet.
+petit, un grand titre, l'essentiel, puis l'action. La couleur et la pose de Moony disent le sujet.
 """
 import re
 from pathlib import Path
@@ -23,7 +23,7 @@ def banner_path(key: str) -> Path | None:
 
 
 def mascot(pose: str) -> str:
-    """Adresse de l'image de MoonyBot : avatar, salut, lanterne, cash, alerte, fete ou dodo."""
+    """Adresse de l'image de Moony : avatar, salut, lanterne, cash, alerte, fete ou dodo."""
     return MASCOT.format(pose if pose in POSES else "avatar")
 
 
@@ -47,7 +47,7 @@ def ansi(*lines: tuple[str, str] | str) -> str:
 def card(title: str | None, description: str = None, color: int = config.COLOR, footer: str = None,
          thumbnail: str = None, pose: str = None, over: str = None) -> discord.Embed:
     """Cadre classique. Le titre est écrit en grand dans le texte ; `over` est la petite ligne au-dessus, `pose`
-    affiche MoonyBot à droite."""
+    affiche Moony à droite."""
     e = discord.Embed(color=color)
     title = LEADING.sub("", title) if title else None
     text = "\n".join(x for x in (f"-# {over}" if over else None, f"## {title}" if title else None, description) if x)

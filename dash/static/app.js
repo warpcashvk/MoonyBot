@@ -270,7 +270,7 @@ async function go() {
   current = nav[0];
   document.querySelectorAll(".nav a").forEach(a => { const on = a.dataset.k === current; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   document.querySelectorAll(".more-nav").forEach(d => d.classList.toggle("here", MORE.some(([k]) => k === current)));
-  document.title = nav[1] + " · MoonyBot";
+  document.title = nav[1] + " · Moony";
   glide();
   // même page (après une action) : l'ancienne reste affichée jusqu'à l'arrivée de la nouvelle, sans remonter en haut
   const same = shown === current, page = h("div", { class: "page" + (same ? "" : " enter") }, waiting());

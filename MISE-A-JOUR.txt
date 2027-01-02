@@ -1,4 +1,4 @@
-MISE A JOUR AUTOMATIQUE DE MOONYBOT
+MISE A JOUR AUTOMATIQUE DE MOONY
 ===================================
 
 À chaque redémarrage, le bot du VPS récupère la branche main du dépôt GitHub.

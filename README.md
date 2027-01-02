@@ -1,4 +1,4 @@
-# MoonyBot
+# Moony
 
 Bot Discord de la guilde Moonasty (Python, discord.py).
 

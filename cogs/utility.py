@@ -70,9 +70,9 @@ class Utility(commands.Cog):
         await interaction.response.send_message(embed=card("Pong !", f"Je réponds en **{ms} ms**.", config.COLOR_OK,
                                                            pose="salut"), ephemeral=True)
 
-    @app_commands.command(name="aide", description="Liste des commandes de MoonyBot")
+    @app_commands.command(name="aide", description="Liste des commandes de Moony")
     async def help(self, interaction: discord.Interaction):
-        e = card("📖 Les commandes de MoonyBot", "Tape `/` dans un salon pour voir les commandes et leurs options.",
+        e = card("📖 Les commandes de Moony", "Tape `/` dans un salon pour voir les commandes et leurs options.",
                  config.COLOR, pose="salut")
         e.add_field(name="🌙 Pour tout le monde", inline=False, value=(
             "`/niveau` `/classement` · ton niveau et le classement\n"

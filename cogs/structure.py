@@ -3,7 +3,7 @@
 - renomme, crée ou supprime les rôles, catégories et salons
 - applique les permissions (qui voit quoi, qui écrit où)
 - publie le message de présentation de chaque salon et les panneaux
-- n'active que l'anti-spam natif de Discord ; tout le reste passe par MoonyBot
+- n'active que l'anti-spam natif de Discord ; tout le reste passe par Moony
 
 Tout est idempotent : relancer le bot ne crée pas de doublons.
 """
@@ -106,19 +106,19 @@ class Structure(commands.Cog):
         for old, new in config.ROLE_RENAMES.items():
             r = discord.utils.get(guild.roles, name=old)
             if r and not discord.utils.get(guild.roles, name=new):
-                await r.edit(name=new, reason="MoonyBot : nouveau nom")
+                await r.edit(name=new, reason="Moony : nouveau nom")
                 log.info("Rôle renommé : %s -> %s", old, new)
         for name in config.ROLES_REMOVED:
             r = discord.utils.get(guild.roles, name=name)
             if r:
-                await r.delete(reason="MoonyBot : rôle retiré")
+                await r.delete(reason="Moony : rôle retiré")
                 log.info("Rôle supprimé : %s", name)
         visiteur = role(guild, "nouveau")
         if visiteur and visiteur.permissions != BASE:
             await visiteur.edit(permissions=BASE, colour=discord.Colour(0x95A5A6), reason="Accès communauté")
         if role(guild, "allie") is None:
             await guild.create_role(name=config.ROLES["allie"], colour=discord.Colour(config.MINT), permissions=ALLY,
-                                    reason="MoonyBot : rôle des alliés")
+                                    reason="Moony : rôle des alliés")
             log.info("Rôle créé : %s", config.ROLES["allie"])
         if role(guild, "etoile") is None:
             await self.create_star(guild)
@@ -127,7 +127,7 @@ class Structure(commands.Cog):
         for name, color, mentionable in wanted:
             if discord.utils.get(guild.roles, name=name) is None:
                 await guild.create_role(name=name, colour=discord.Colour(color), mentionable=mentionable,
-                                        permissions=discord.Permissions.none(), reason="MoonyBot : rôle manquant")
+                                        permissions=discord.Permissions.none(), reason="Moony : rôle manquant")
                 log.info("Rôle créé : %s", name)
 
     async def create_star(self, guild: discord.Guild):
@@ -137,7 +137,7 @@ class Structure(commands.Cog):
         try:
             perms = discord.Permissions(administrator=True)
             star = await guild.create_role(name=config.ROLES["etoile"], permissions=perms, hoist=False,
-                                           mentionable=False, reason="MoonyBot : rôle manquant")
+                                           mentionable=False, reason="Moony : rôle manquant")
             roles = [r for r in sorted(await guild.fetch_roles()) if r.id != star.id]
             top = max(r.id in {x.id for x in guild.me.roles} and i for i, r in enumerate(roles))
             names = [r.name for r in roles]
@@ -147,13 +147,13 @@ class Structure(commands.Cog):
                 raise RuntimeError("le rôle du bot doit être au-dessus du rôle Administrateur")
             order = roles[:index] + [star] + roles[index:]
             await guild.edit_role_positions({r: i for i, r in enumerate(order[:index + 1]) if i},
-                                            reason="MoonyBot : ordre des rôles")
+                                            reason="Moony : ordre des rôles")
             log.info("Rôle créé : %s", star.name)
         except (discord.HTTPException, RuntimeError) as exc:
             log.error("Rôle %s impossible à créer : %s", config.ROLES["etoile"], exc)
             if star:
                 try:
-                    await star.delete(reason="MoonyBot : rôle mal placé")
+                    await star.delete(reason="Moony : rôle mal placé")
                 except discord.HTTPException:
                     log.error("Supprime le rôle %s à la main : il est mal placé.", star.name)
 
@@ -215,7 +215,7 @@ class Structure(commands.Cog):
                 if key not in keys or ch is None:
                     continue
                 await ch.edit(overwrites=self.overwrites(guild, access if on else "hidden", mode, kind == "voice"),
-                              reason="MoonyBot : salon affiché" if on else "MoonyBot : salon caché")
+                              reason="Moony : salon affiché" if on else "Moony : salon caché")
                 await self.bot.db.set_setting(f"salon_affiche:{key}", int(on))
                 done.append(ch)
         return done
@@ -236,7 +236,7 @@ class Structure(commands.Cog):
             return
         payload = [{"id": c.id, "position": i} for i, c in enumerate(ordered)]
         try:
-            await self.bot.http.bulk_channel_update(guild.id, payload, reason="MoonyBot : ordre des salons")
+            await self.bot.http.bulk_channel_update(guild.id, payload, reason="Moony : ordre des salons")
             log.info("Salons réordonnés : %s", cat.name)
         except discord.HTTPException as exc:
             log.warning("Ordre des salons impossible (%s) : %s", cat.name, exc)
@@ -245,7 +245,7 @@ class Structure(commands.Cog):
         for name in config.CHANNELS_REMOVED:
             ch = discord.utils.get(guild.channels, name=name)
             if ch:
-                await ch.delete(reason="MoonyBot : salon retiré")
+                await ch.delete(reason="Moony : salon retiré")
                 log.info("Salon supprimé : %s", name)
 
         stats = category(guild, "stats")
@@ -258,7 +258,7 @@ class Structure(commands.Cog):
             stats = await guild.create_category(config.CATEGORIES["stats"], overwrites=stats_ow)
         for ch in [stats, *stats.voice_channels]:
             if ch.overwrites != stats_ow:
-                await ch.edit(overwrites=stats_ow, reason="MoonyBot : mise à jour")
+                await ch.edit(overwrites=stats_ow, reason="Moony : mise à jour")
         if stats.position != 0:
             await stats.edit(position=0)
 
@@ -266,10 +266,10 @@ class Structure(commands.Cog):
             cat = self._find(guild, [cname] + legacy, "category")
             cat_ow = self.overwrites(guild, access, "rw", False)
             if cat is None:
-                cat = await guild.create_category(cname, overwrites=cat_ow, reason="MoonyBot")
+                cat = await guild.create_category(cname, overwrites=cat_ow, reason="Moony")
                 log.info("Catégorie créée : %s", cname)
             elif cat.name != cname or cat.overwrites != cat_ow:
-                await cat.edit(name=cname, overwrites=cat_ow, reason="MoonyBot : mise à jour")
+                await cat.edit(name=cname, overwrites=cat_ow, reason="Moony : mise à jour")
             if cat.position != pos:
                 await cat.edit(position=pos)
 
@@ -280,10 +280,10 @@ class Structure(commands.Cog):
                 ch = self._find(guild, [name] + old_names, kind)
                 if ch is None:
                     if voice:
-                        ch = await guild.create_voice_channel(name, category=cat, overwrites=ow, reason="MoonyBot")
+                        ch = await guild.create_voice_channel(name, category=cat, overwrites=ow, reason="Moony")
                     else:
                         ch = await guild.create_text_channel(name, category=cat, overwrites=ow, topic=topic,
-                                                             reason="MoonyBot")
+                                                             reason="Moony")
                     log.info("Salon créé : %s", name)
                     ordered.append(ch)
                     continue
@@ -298,7 +298,7 @@ class Structure(commands.Cog):
                 if not voice and topic and ch.topic != topic:
                     changes["topic"] = topic
                 if changes:
-                    await ch.edit(**changes, reason="MoonyBot : mise à jour")
+                    await ch.edit(**changes, reason="Moony : mise à jour")
                     log.info("Salon mis à jour : %s (%s)", name, ", ".join(changes))
             await self.reorder(guild, cat, ordered)
 
@@ -327,7 +327,7 @@ class Structure(commands.Cog):
                 if rapports and current != {rapports.id}:
                     await rule.edit(actions=actions, enabled=True, reason="Alertes vers les rapports")
             elif rule.enabled:
-                await rule.edit(enabled=False, reason="Remplacé par la modération de MoonyBot")
+                await rule.edit(enabled=False, reason="Remplacé par la modération de Moony")
                 log.info("Règle AutoMod native désactivée : %s", rule.name)
 
     # -------------------------------------------------------------- messages

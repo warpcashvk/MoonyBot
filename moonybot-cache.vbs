@@ -1,4 +1,4 @@
-' Lance MoonyBot en arriere-plan, sans fenetre (utilise au demarrage de Windows).
+' Lance Moony en arriere-plan, sans fenetre (utilise au demarrage de Windows).
 Set fso = CreateObject("Scripting.FileSystemObject")
 dossier = fso.GetParentFolderName(WScript.ScriptFullName)
 Set sh = CreateObject("WScript.Shell")

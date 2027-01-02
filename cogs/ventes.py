@@ -1,7 +1,7 @@
 """Relevé des ventes de l'HDV pour la page « Meilleures ventes » du site Warp Cash.
 
 L'API VikingCraft ne garde les ventes que 30 minutes, et GitHub ne lance pas son relevé automatique à l'heure.
-Toutes les VENTES_MINUTES minutes, MoonyBot compare donc les ventes de l'API à celles déjà enregistrées. S'il en
+Toutes les VENTES_MINUTES minutes, Moony compare donc les ventes de l'API à celles déjà enregistrées. S'il en
 manque, il demande à GitHub de lancer le relevé du site (.github/workflows/ventes-hdv.yml). Le bot n'écrit
 rien lui-même : son jeton n'a besoin que du droit « Actions », il ne peut pas modifier le site.
 """

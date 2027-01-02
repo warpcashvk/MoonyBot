@@ -1,1 +1,1 @@
-"""Tableau de bord web de MoonyBot (lancé par bot.py, voir cogs/dashboard.py)."""
+"""Tableau de bord web de Moony (lancé par bot.py, voir cogs/dashboard.py)."""

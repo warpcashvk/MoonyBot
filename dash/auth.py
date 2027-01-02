@@ -47,7 +47,7 @@ def match_totp(secret: str, code: str, last: int) -> int | None:
 
 def otpauth(secret: str, account: str) -> str:
     from urllib.parse import quote
-    return f"otpauth://totp/MoonyBot:{quote(account)}?secret={secret}&issuer=MoonyBot"
+    return f"otpauth://totp/Moony:{quote(account)}?secret={secret}&issuer=Moony"
 
 
 # ---------------------------------------------------------------- droits

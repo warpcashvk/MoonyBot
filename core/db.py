@@ -1,4 +1,4 @@
-"""Base de données SQLite de MoonyBot."""
+"""Base de données SQLite de Moony."""
 import aiosqlite
 
 from .config import DATA_DIR
